@@ -148,22 +148,26 @@ def clip_loss_split_by_ct(atac_latents, rna_latents, atac_celltypes, rna_celltyp
 
 class Knowledge_distillation_fn(torch.nn.Module):
 
-    def __init__(self, device='cpu', paired=True, student_temperature=1, teacher_temperature=1, weigh_distil_by_align_type='none', weights_temperature=0.01):
+    def __init__(self, device='cpu', paired=True, student_temperature=1, teacher_temperature=1, weigh_distil_by_align_type='none', weights_temperature=0.01, learn_temperatures=True, align_teacher_weighting='argmax'):
         super(Knowledge_distillation_fn, self).__init__()
         self.device = device
         self.paired = paired
         self.align_loss_scale = 1 # to be updated later in script
 
         self.weigh_distil_by_align_type = weigh_distil_by_align_type
+
+        ## alignment targets of student: OT plan of best teacher ('argmax'), or teachers weighted by softmax of their OT values ('softmax')
+        assert align_teacher_weighting in ['argmax', 'softmax'], f'Unknown align_teacher_weighting: {align_teacher_weighting}'
+        self.align_teacher_weighting = align_teacher_weighting
         #if weigh_distil_by_align_type == 'sample':
         #    assert paired, "Cannot use sample-based weighting if dataset is not paired"
 
         ## fixed temperature parameters
         self.teacher_temperature = torch.tensor(teacher_temperature, requires_grad=False).to(device)
         
-        ## learnable temperature parameters
-        self.student_temperature = torch.nn.Parameter(torch.tensor(student_temperature, requires_grad=True).to(device))
-        self.weights_temperature = torch.nn.Parameter(torch.tensor(weights_temperature, requires_grad=True).to(device))
+        ## learnable temperature parameters (fixed if learn_temperatures=False, as before Aug 2025)
+        self.student_temperature = torch.nn.Parameter(torch.tensor(student_temperature, dtype=torch.float32).to(device), requires_grad=learn_temperatures)
+        self.weights_temperature = torch.nn.Parameter(torch.tensor(weights_temperature, dtype=torch.float32).to(device), requires_grad=learn_temperatures)
 
         self.all_teacher_ot_plans = []
         self.all_teacher_ot_values = []
@@ -195,12 +199,15 @@ class Knowledge_distillation_fn(torch.nn.Module):
                 ot_clip_loss_logits = (1 - torch.stack(self.all_teacher_ot_values)) / weights_temperature
                 #ot_clip_loss_weights = ot_clip_loss_logits.softmax(dim=0).to(device=self.device)
 
-                ot_clip_loss_weights = torch.zeros_like(ot_clip_loss_logits)
-                ot_clip_loss_weights[torch.argmax(ot_clip_loss_logits, axis=0)] = 1.0
-                ot_clip_loss_weights = ot_clip_loss_weights.to(device=self.device)
+                if self.align_teacher_weighting == 'softmax':
+                    ot_clip_loss_weights = ot_clip_loss_logits.softmax(dim=0).to(device=self.device)
+                else:
+                    ot_clip_loss_weights = torch.zeros_like(ot_clip_loss_logits)
+                    ot_clip_loss_weights[torch.argmax(ot_clip_loss_logits, axis=0)] = 1.0
+                    ot_clip_loss_weights = ot_clip_loss_weights.to(device=self.device)
 
             ot_clip_loss = torch.zeros(len(student_logits), device=self.device)
-            ot_clip_loss_T = torch.zeros(len(student_logits), device=self.device)
+            ot_clip_loss_T = torch.zeros(student_logits.shape[1], device=self.device) # student_logits is (n_atac, n_rna), not necessarily square
 
             ## obtain weighted align loss per teacher
             for t, teacher_ot_plan in enumerate(self.all_teacher_ot_plans):
@@ -265,15 +272,15 @@ class Knowledge_distillation_fn(torch.nn.Module):
         ## get alignment loss
         if teacher_or_student == 'student':
             align_loss, align_loss_T = self.ot_clip_loss_forward(None, student_logits, ot_clip_loss_weights=ot_clip_loss_weights)
-            align_loss = 0.5 * (align_loss + align_loss_T).mean()
-            offset = student_logits.exp().sum(1).log().mean()
-            offset_T = student_logits.T.exp().sum(1).log().mean()
+            align_loss = 0.5 * (align_loss.mean() + align_loss_T.mean()) # average each direction separately, to support unequal RNA and ATAC batch sizes
+            offset = torch.logsumexp(student_logits, dim=1).mean()  # = log(sum(exp(logits))), numerically stable at low temperatures
+            offset_T = torch.logsumexp(student_logits.T, dim=1).mean()
             align_loss_T_scaled = None
 
         elif teacher_or_student == 'teacher':
             align_loss, align_loss_T = self.ot_clip_loss_forward(teacher_logits, None)
-            offset = teacher_logits.exp().sum(1).log()       # dim: batch size
-            offset_T = teacher_logits.T.exp().sum(1).log()   # dim: batch size
+            offset = torch.logsumexp(teacher_logits, dim=1)       # dim: batch size
+            offset_T = torch.logsumexp(teacher_logits.T, dim=1)   # dim: batch size
             align_loss_T_scaled = self.align_loss_scale * align_loss_T
 
         ## scale alignment loss
@@ -293,17 +300,17 @@ class Knowledge_distillation_fn(torch.nn.Module):
         align_losses_T_weights = torch.softmax(align_losses_T_scaled_offset / weights_temperature, dim=0)
 
         if self.weigh_distil_by_align_type == 'none': # in reality, no need to create uniform weights, but leads to losses on more similar scales than other align types
-            distil_loss = 0.5 * torch.stack([distil_losses, distil_losses_T]).sum(0).mean()  # close to 'batchmean' reduction of KL divergence, but not identical
+            distil_loss = 0.5 * (distil_losses.mean() + distil_losses_T.mean())  # close to 'batchmean' reduction of KL divergence, but not identical
 
         elif self.weigh_distil_by_align_type == 'batch':# or (not self.paired and self.weigh_distil_by_align_type != 'none'): # for MMD align loss, cannot do 'sample', so default to 'batch'
             distil_loss = (distil_losses * align_losses_weights.mean(1, keepdim=True)).sum(0)            # teacher-based weighting (broadcasted)
             distil_loss_T = (distil_losses_T * align_losses_T_weights.mean(1, keepdim=True)).sum(0)      # teacher-based weighting (broadcasted)
-            distil_loss = 0.5 * (distil_loss + distil_loss_T).mean()                            # sample-based averaging
+            distil_loss = 0.5 * (distil_loss.mean() + distil_loss_T.mean())                     # sample-based averaging
 
         elif self.weigh_distil_by_align_type == 'sample':
             distil_loss = (distil_losses * align_losses_weights).sum(0)                         # teacher-based weighting (pointwise)
             distil_loss_T = (distil_losses_T * align_losses_T_weights).sum(0)                   # teacher-based weighting (pointwise)
-            distil_loss = 0.5 * (distil_loss + distil_loss_T).mean()                            # sample-based averaging
+            distil_loss = 0.5 * (distil_loss.mean() + distil_loss_T.mean())                     # sample-based averaging
 
         #align_loss_scaled   = 0.5 * torch.stack([align_losses_scaled_offset, align_losses_T_scaled_offset]).sum(0).mean()
 

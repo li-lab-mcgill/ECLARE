@@ -52,6 +52,14 @@ if __name__ == "__main__":
     parser.add_argument('--keep_group', type=str, default=None,
                         help='group of samples to keep')
 
+    parser.add_argument('--num_units', type=int, default=None,
+                        help='override default number of units of teacher encoders (e.g. 256 for MDD integration, as in 2025 runs)')
+    parser.add_argument('--num_layers', type=int, default=None,
+                        help='override default number of layers of teacher encoders')
+    parser.add_argument('--eval_every', type=int, default=1,
+                        help='evaluate on validation data every N epochs (and at the last epoch)')
+    parser.add_argument('--mdd_exn_only', action='store_true', default=False,
+                        help='keep only ExN nuclei from MDD data')
     args = parser.parse_args()
     #args, _ = parser.parse_known_args()
     
@@ -150,6 +158,12 @@ if __name__ == "__main__":
 
             hyperparameters = get_clip_hparams(context='teacher')
             default_hyperparameters = {k: hyperparameters[k]['default'] for k in hyperparameters}
+
+            ## teacher architecture overrides
+            if args.num_units is not None:
+                default_hyperparameters['num_units'] = args.num_units
+            if args.num_layers is not None:
+                default_hyperparameters['num_layers'] = args.num_layers
 
             ## Run training loops
             if (not args.tune_hyperparameters):

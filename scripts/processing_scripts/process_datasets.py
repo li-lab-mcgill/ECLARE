@@ -33,7 +33,7 @@ if __name__ == "__main__":
         = target_setup_func(args, hvg_only=args.hvg_only, return_type='data')
     
     ## delete atac.raw if it exists
-    if (args.target_dataset=='MDD') and ('raw' in target_atac.uns.keys()):
+    if (args.target_dataset=='MDD') and (target_atac.raw is not None):
         del target_atac.raw
 
     ## Overwrite paths where data is saved

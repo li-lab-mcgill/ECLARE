@@ -18,6 +18,11 @@ from eclare.losses_and_distances_utils import clip_loss, spatial_clip_loss, rbf_
 from eclare.eval_utils import get_metrics, ordinal_metrics
 from eclare.data_utils import fetch_data_from_loader_light
 
+def is_eval_epoch(args, epoch, trial=None):
+    """Evaluate every args.eval_every epochs (default: every epoch) and at the last epoch. When tuning, intermediate values are reported to the pruner at these epochs"""
+    return ((epoch + 1) % getattr(args, 'eval_every', 1) == 0) or (epoch + 1 == args.total_epochs)
+
+
 def run_CLIP(
     args: Namespace,
     rna_train_loader,
@@ -72,6 +77,11 @@ def run_CLIP(
         ## optimize
         model.train()
         train_losses = clip_pass(rna_train_loader, atac_train_loader, model, optimizer, teacher_temperature=params['teacher_temperature'])
+
+        ## only log training losses if not evaluating at this epoch
+        if not is_eval_epoch(args, epoch, trial):
+            mlflow.log_metrics({f'train_{k}': v for k, v in train_losses.items() if ~np.isnan(v)}, step=epoch+1)
+            continue
 
         ## evaluate
         with torch.inference_mode():
@@ -493,8 +503,8 @@ def eclare_pass(
             offsets_T.append(offset_T)
 
             ## get "aggregated" losses for distillation and alignment
-            distil_loss = 0.5 * (distil_loss + distil_loss_T)
-            align_loss_scaled = 0.5 * (align_loss_scaled + align_loss_T_scaled)
+            distil_loss = 0.5 * (distil_loss.mean() + distil_loss_T.mean()) # average each direction separately, to support unequal RNA and ATAC batch sizes
+            align_loss_scaled = 0.5 * (align_loss_scaled.mean() + align_loss_T_scaled.mean())
 
             ## get teacher's total loss
             total_loss = (lambd * distil_loss) + ((1-lambd) * align_loss_scaled)
@@ -637,7 +647,9 @@ def run_ECLARE(
     weights_temperature = params.get('weights_temperature', 0.01)
     student_temperature = params.get('student_temperature', 1)
     teacher_temperature = params.get('teacher_temperature', 1)
-    knowledge_distillation_fn = Knowledge_distillation_fn(device=device, student_temperature=student_temperature, teacher_temperature=teacher_temperature, paired=paired, weigh_distil_by_align_type='sample', weights_temperature=weights_temperature)
+    knowledge_distillation_fn = Knowledge_distillation_fn(device=device, student_temperature=student_temperature, teacher_temperature=teacher_temperature, paired=paired,
+        weigh_distil_by_align_type=params.get('weigh_distil_by_align_type', 'sample'), weights_temperature=weights_temperature,
+        learn_temperatures=params.get('learn_temperatures', True), align_teacher_weighting=params.get('align_teacher_weighting', 'argmax'))
     
     # Create optimizer that includes both model and knowledge distillation function parameters
     all_params = list(student_model.parameters()) + list(knowledge_distillation_fn.parameters())
@@ -715,6 +727,11 @@ def run_ECLARE(
             loop_order,
             ordinal_model=ordinal_model
         )
+
+        ## only log training losses if not evaluating at this epoch
+        if not is_eval_epoch(args, epoch, trial):
+            mlflow.log_metrics({f'train_{k}': v for k, v in train_losses.items() if ~np.isnan(v)}, step=epoch+1)
+            continue
 
         with torch.inference_mode():
 

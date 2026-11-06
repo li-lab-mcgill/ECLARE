@@ -1621,7 +1621,10 @@ def load_model_and_metadata(student_job_id, best_model_idx, device, target_datas
     print(f'run_id: {run_id}')
 
     model_dir = os.path.join(os.environ['ECLARE_ROOT'], "mlruns", '*', run_id, "artifacts", "trained_model")
-    model_dir = glob(model_dir)[0]
+    model_dirs = glob(model_dir)
+    if (len(model_dirs) == 0) and (len(model_uris) > 1):
+        model_dirs = [model_uris[1].replace('file://', '')]  # model logged to another tracking store, use file URI
+    model_dir = model_dirs[0]
     print(f'model_dir: {model_dir}')
 
     model_uri = f"file://{model_dir}"

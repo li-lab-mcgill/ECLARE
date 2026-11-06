@@ -6,7 +6,7 @@ description: >-
   Use when asked to address reviewer comments, draft a point-by-point
   response, revise main.tex or supplementary_information.tex, convert
   Methods to STAR Methods, plan ablations or new analyses for R1/R2/R3
-  items, update ECLARE_reviewer_comments_overleaf.tex, or trace a
+  items, update CR_Methods_reviewer_comments_overleaf.tex, or trace a
   manuscript claim back to the ECLARE script that generated it.
 ---
 
@@ -49,7 +49,7 @@ Cell Reports Methods author guidelines before converting.
 
 | File | Role |
 |---|---|
-| `ECLARE_reviewer_comments_overleaf.tex` | **Canonical revision tracker** (status, response, changes). Edit this when closing a comment. |
+| `CR_Methods_reviewer_comments_overleaf.tex` | **Canonical revision tracker** (status, response, changes). Edit this when closing a comment. |
 | `ECLARE — Cell Reports Methods Reviewer Comments.md` | Markdown twin of the tracker. Keep in sync if you edit status in the `.tex`. |
 | `main.tex` | Submitted manuscript (article class). Supplementary Methods/Figures currently live **at the end of this file** after `\bibliography{main}`. |
 | `supplementary_information.tex` | Standalone SI PDF. **Keep SI text/captions in sync with the SI block in `main.tex`.** |
@@ -99,7 +99,7 @@ Figures load from `Fig/` (`\graphicspath{{Fig/}}`) and `supp_figures/`.
 - **Front matter**: do not rewrite authors, ORCID, acknowledgments, funding, or availability unless asked.
 - **Hypothesis-generating biology**: keep ABHD17B / GRN / developmental claims aligned with the Results language. Do not upgrade them to validated mechanisms in the Abstract, Discussion, or reviewer response.
 
-## Tracker macros (`ECLARE_reviewer_comments_overleaf.tex`)
+## Tracker macros (`CR_Methods_reviewer_comments_overleaf.tex`)
 
 ```
 \todo                  empty checkbox (open action)
@@ -215,7 +215,7 @@ this form if you cannot write the clone directly):
 
 ## Default edit mode
 
-1. Update `ECLARE_reviewer_comments_overleaf.tex` for the ID in play.
+1. Update `CR_Methods_reviewer_comments_overleaf.tex` for the ID in play.
 2. Edit `main.tex` when the response requires manuscript changes.
 3. Mirror SI changes in both the `main.tex` SI block **and**
    `supplementary_information.tex`.

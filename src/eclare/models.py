@@ -76,9 +76,23 @@ class CLIP(nn.Module):
         num_layers          = hparams['num_layers']
         dropout_p           = hparams['dropout_p']
 
+        ## position of dropout in the final encoder layer, relative to its ReLU: 'after_relu' (default) or 'before_relu'
+        final_dropout_position = hparams.get('final_dropout_position', 'after_relu')
+        assert final_dropout_position in ['after_relu', 'before_relu'], f'Unknown final_dropout_position: {final_dropout_position}'
+
         ## encoders
-        rna_encoder     = [nn.Linear(n_genes, num_units), nn.ReLU(), nn.Dropout(p=dropout_p)] + (num_layers-1) * [nn.Linear(num_units, num_units), nn.ReLU(), nn.Dropout(p=dropout_p)]
-        atac_encoder    = [nn.Linear(n_peaks, num_units), nn.ReLU(), nn.Dropout(p=dropout_p)] + (num_layers-1) * [nn.Linear(num_units, num_units), nn.ReLU(), nn.Dropout(p=dropout_p)]
+        def encoder_layers(n_features):
+            layers = []
+            for layer_idx in range(num_layers):
+                layers.append(nn.Linear(n_features if layer_idx == 0 else num_units, num_units))
+                if (layer_idx == num_layers - 1) and (final_dropout_position == 'before_relu'):
+                    layers += [nn.Dropout(p=dropout_p), nn.ReLU()]
+                else:
+                    layers += [nn.ReLU(), nn.Dropout(p=dropout_p)]
+            return layers
+
+        rna_encoder     = encoder_layers(n_genes)
+        atac_encoder    = encoder_layers(n_peaks)
 
         self.rna_to_core = nn.Sequential(*rna_encoder)
         self.atac_to_core = nn.Sequential(*atac_encoder)

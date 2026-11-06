@@ -1,7 +1,7 @@
 # ECLARE CRM reviewer comment map
 
 Canonical text lives in
-`/home/mcb/users/dmannk/scMultiCLIP/overleaf_eclare/ECLARE_reviewer_comments_overleaf.tex`.
+`/home/mcb/users/dmannk/scMultiCLIP/overleaf_eclare/CR_Methods_reviewer_comments_overleaf.tex`.
 This file is an index, not a substitute. Re-read the tracker subsection
 before drafting a response — status macros there are source of truth.
 

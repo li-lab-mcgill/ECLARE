@@ -3,10 +3,12 @@ import os
 from copy import deepcopy
 from argparse import ArgumentParser
 import torch
+import numpy as np
 from glob import glob
 import optuna
 import socket
 import pickle
+import json
 
 import mlflow
 from mlflow import get_artifact_uri, MlflowClient
@@ -67,6 +69,26 @@ if __name__ == "__main__":
                         help='metric to optimize during hyperparameter tuning')
     parser.add_argument('--ignore_sources', nargs='+', type=str, default=[None],
                         help='List of sources to ignore')
+    parser.add_argument('--dropout_p', type=float, default=None,
+                        help='override default dropout probability of student (0 for no dropout)')
+    parser.add_argument('--final_dropout_position', type=str, default=None, choices=['after_relu', 'before_relu'],
+                        help='override position of dropout in final student encoder layer, relative to its ReLU')
+    parser.add_argument('--num_units', type=int, default=None,
+                        help='override default number of units of student encoders (e.g. 256 for MDD integration, as in 2025 runs)')
+    parser.add_argument('--num_layers', type=int, default=None,
+                        help='override default number of layers of student encoders (e.g. 2 for MDD integration, as in 2025 runs)')
+    parser.add_argument('--hparams_json', type=str, default=None,
+                        help='json file of student hyperparameters, applied on top of defaults and overrides (e.g. best hyperparameters of a previous tuning study)')
+    parser.add_argument('--fixed_temperatures', action='store_true', default=False,
+                        help='fix student, teacher and teacher-weight temperatures at 1 rather than learning them (as in 2025 MDD runs)')
+    parser.add_argument('--distil_lambda', type=float, default=None,
+                        help='override default weight of distillation loss vs alignment loss (e.g. 0.1, as in 2025 MDD runs)')
+    parser.add_argument('--student_full_features', action='store_true', default=False,
+                        help='for KD-CLIP on unaligned targets (e.g. MDD), train student on full target features (genes_by_peaks_str of unaligned target data) rather than features aligned with the teacher')
+    parser.add_argument('--eval_every', type=int, default=1,
+                        help='evaluate on validation data every N epochs (and at the last epoch)')
+    parser.add_argument('--mdd_exn_only', action='store_true', default=False,
+                        help='keep only ExN nuclei from MDD data')
     args = parser.parse_args()
     #args = parser.parse_known_args()[0]
 
@@ -149,7 +171,7 @@ if __name__ == "__main__":
     args_tmp = deepcopy(args)
 
     datasets_with_unaligned = ['DLPFC_Anderson', 'DLPFC_Ma', 'PFC_Zhu', 'PFC_V1_Wang', 'Cortex_Velmeshev', 'MDD']
-    if (target_dataset_og in datasets_with_unaligned) and (len(model_uri_paths) > 1):
+    if (target_dataset_og in datasets_with_unaligned) and ((len(model_uri_paths) > 1) or args.student_full_features or (args.source_dataset is None)):
         args_tmp.source_dataset = args.target_dataset
         args_tmp.target_dataset = None  # could be any dataset, specified to skip processing (or do further zero-shot tasks)
     elif (target_dataset_og in datasets_with_unaligned) and (len(model_uri_paths) == 1):
@@ -275,6 +297,25 @@ if __name__ == "__main__":
 
             hyperparameters = get_clip_hparams(context='student')
             default_hyperparameters = {k: hyperparameters[k]['default'] for k in hyperparameters}
+
+            ## student architecture overrides
+            if args.dropout_p is not None:
+                default_hyperparameters['dropout_p'] = args.dropout_p
+            if args.final_dropout_position is not None:
+                default_hyperparameters['final_dropout_position'] = args.final_dropout_position
+            if args.num_units is not None:
+                default_hyperparameters['num_units'] = args.num_units
+            if args.num_layers is not None:
+                default_hyperparameters['num_layers'] = args.num_layers
+            if args.distil_lambda is not None:
+                default_hyperparameters['distil_lambda'] = args.distil_lambda
+            if args.fixed_temperatures:
+                T1 = float(np.log(np.expm1(1.)))  # temperatures are passed through softplus, so softplus(T1) = 1
+                default_hyperparameters.update(student_temperature=T1, teacher_temperature=T1, weights_temperature=T1, learn_temperatures=False)
+            if args.hparams_json is not None:
+                with open(args.hparams_json) as f:
+                    default_hyperparameters.update({k: v for k, v in json.load(f).items() if not k.startswith('_')})
+                print(f'Student hyperparameters from {args.hparams_json}: {default_hyperparameters}')
 
             if not args.tune_hyperparameters:
 

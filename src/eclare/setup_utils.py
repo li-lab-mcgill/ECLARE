@@ -36,6 +36,18 @@ from joblib import Parallel, delayed
 from copy import deepcopy
 from eclare.data_utils import create_loaders
 
+def read_h5ad_without_raw(path):
+    """
+    Read an h5ad file without its .raw, which can be much larger than X (e.g. raw counts of all 592,700 MDD peaks, kept in processed MDD files)
+    and is not used for training. anndata.read_h5ad always loads .raw in memory.
+    """
+    import h5py
+    from anndata.experimental import read_elem
+    with h5py.File(path, 'r') as f:
+        elems = {key: read_elem(f[key]) for key in ['X', 'obs', 'var', 'obsm', 'varm', 'uns', 'layers'] if key in f}
+    return AnnData(**elems)
+
+
 def return_setup_func_from_dataset(dataset_name):
 
     if dataset_name == 'MDD':
@@ -748,8 +760,8 @@ def mdd_setup(
                 ordered=True)
             return rna, atac, cell_groups, dev_group_key, dev_stages
 
-        atac = anndata.read_h5ad(atac_fullpath)
-        rna  = anndata.read_h5ad(rna_fullpath)
+        atac = read_h5ad_without_raw(atac_fullpath)
+        rna  = read_h5ad_without_raw(rna_fullpath)
 
         ## align ATAC columns to RNA columns
         atac.obs.rename(columns={'condition': 'Condition', 'sex': 'Sex'}, inplace=True)
@@ -766,10 +778,11 @@ def mdd_setup(
 
         cell_group = cell_groups['atac']
 
-        ## TMP - keep only ExNeu cells
-        print('!!!! TMP - keeping only cells from ExN lineage !!!!')
-        atac = atac[atac.obs[cell_group].isin(['ExN'])].copy()
-        rna = rna[rna.obs[cell_group].isin(['ExN'])].copy()
+        ## keep only ExNeu cells (opt-in)
+        if getattr(args, 'mdd_exn_only', False):
+            print('!!!! keeping only cells from ExN lineage (--mdd_exn_only) !!!!')
+            atac = atac[atac.obs[cell_group].isin(['ExN'])].copy()
+            rna = rna[rna.obs[cell_group].isin(['ExN'])].copy()
 
     elif args.genes_by_peaks_str is None:
     
@@ -976,7 +989,7 @@ def mdd_setup(
             return atac_gas, rna
 
     ## delete atac.raw if it exists
-    if 'raw' in atac.uns.keys():
+    if atac.raw is not None:
         del atac.raw
 
     n_peaks, n_genes = atac.n_vars, rna.n_vars
