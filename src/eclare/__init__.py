@@ -30,7 +30,7 @@ def set_env_variables(config_path='config'):
         export_env_variables(config_path)
 
 # Define package version
-__version__ = "0.1.0"
+__version__ = "1.1.0"
 
 # Define public API
 __all__ = [

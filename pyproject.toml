@@ -1,0 +1,79 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "eclare-sc"
+dynamic = ["version"]
+description = "ECLARE: multi-teacher contrastive learning via ensemble distillation for diagonal integration of single-cell multi-omic data"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+authors = [
+  { name = "Dylan Mann-Krzisnik" },
+  { name = "Yue Li", email = "yueli@cs.mcgill.ca" },
+]
+keywords = ["single-cell", "multi-omics", "scRNA-seq", "scATAC-seq", "diagonal integration", "knowledge distillation",
+            "contrastive learning", "optimal transport"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: BSD License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+# Core: train teachers and students, embed nuclei, save / load models (eclare.preprocessing, eclare.models, eclare.training).
+dependencies = [
+  "torch>=2.0",
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "pandas>=1.5",
+  "anndata>=0.10",
+  "h5py>=3.8",
+  "scikit-learn>=1.2",
+  "POT>=0.9",
+  "tqdm",
+]
+
+[project.optional-dependencies]
+# Evaluation metrics (eclare.eval_utils, eclare.metrics): neighbourhood metrics, Leiden clustering, scib-metrics.
+metrics = ["scanpy>=1.9", "igraph", "leidenalg", "scib-metrics>=0.5", "jax"]
+# Original package training route and dataset-specific setups (scripts/clip_scripts, scripts/eclare_scripts, eclare.run_utils,
+# eclare.setup_utils): MLflow tracking, Optuna, muon TF-IDF, bedtools peak overlaps, plots.
+package = ["eclare-sc[metrics]", "mlflow>=2.10", "optuna>=3.4", "muon", "pybedtools", "umap-learn", "matplotlib", "seaborn",
+           "coral-pytorch", "celltypist"]
+# Downstream analyses of the manuscript (eclare.post_hoc_utils, scripts/downstream).
+analysis = ["eclare-sc[package]", "SEACells", "gseapy", "pydeseq2", "statsmodels", "mygene", "venn", "networkx", "openpyxl",
+            "scglue", "phate"]
+tutorials = ["eclare-sc[metrics]", "matplotlib", "umap-learn", "jupyter", "ipykernel"]
+docs = ["mkdocs>=1.5", "mkdocs-material", "mkdocstrings[python]", "mkdocs-jupyter"]
+dev = ["pytest>=7", "ruff"]
+
+[project.urls]
+Homepage = "https://github.com/li-lab-mcgill/ECLARE"
+Source = "https://github.com/li-lab-mcgill/ECLARE"
+Issues = "https://github.com/li-lab-mcgill/ECLARE/issues"
+Preprint = "https://doi.org/10.1101/2025.01.24.634799"
+
+[tool.hatch.version]
+path = "src/eclare/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/eclare"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/eclare", "tests", "README.md", "LICENSE", "CITATION.cff", "CHANGELOG.md", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 140
+target-version = "py39"
+extend-exclude = ["scripts", "reproducibility", "benchmarks", "tutorials"]
