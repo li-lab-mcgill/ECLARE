@@ -50,6 +50,37 @@ def compute_mmd_loss(atac_genes, rna_genes, bandwidth_parameter):
     #mmd_loss = mean_similarity(distance_atac, off_diag=True) + mean_similarity(distance_rna, off_diag=True) - 2*mean_similarity(distance)  # replace RBF kernel with cosine dist with cosine similarity ("cosine similarity kernel"), 1-dist to get back similarity
     return mmd_loss
 
+def mmd_rbf_loss(x, y, sigmas=(0.02, 0.05, 0.1, 0.2, 0.35)):
+    """
+    Maximum mean discrepancy (unbiased estimate) between two sets of L2-normalised embeddings, with a mixture of RBF kernels
+    of widths `sigmas` on the Euclidean distance between embeddings (squared distance = 2 - 2 cosine similarity).
+    Used as an optional modality-overlap term of the student loss: x = RNA embeddings, y = ATAC embeddings of a batch
+    (no pairing between x and y is assumed, and they can differ in number).
+    """
+    def kernel(a, b):
+        sq_dist = (2 - 2 * a @ b.T).clamp_min(0)
+        return sum(torch.exp(-sq_dist / (2 * s * s)) for s in sigmas) / len(sigmas)
+    kxx, kyy = kernel(x, x), kernel(y, y)
+    n, m = len(x), len(y)
+    return (kxx.sum() - kxx.diagonal().sum()) / (n * (n - 1)) + (kyy.sum() - kyy.diagonal().sum()) / (m * (m - 1)) - 2 * kernel(x, y).mean()
+
+def batch_mmd_rbf_loss(z, labels, sigmas=(0.02, 0.05, 0.1, 0.2, 0.35), min_n=8):
+    """
+    Within-modality batch MMD (optional batch-correction term of the student loss): size-weighted mean, over the batch labels
+    present in the minibatch with at least `min_n` nuclei (and at least `min_n` other nuclei), of the MMD (mmd_rbf_loss) between
+    the embeddings of that label's nuclei and those of the other nuclei of the minibatch. z: embeddings of one modality;
+    labels: integer batch codes of the same rows. Returns 0 when no label qualifies.
+    """
+    num, den = z.new_zeros(()), 0
+    for b in torch.unique(labels):
+        sel = labels == b
+        n_b = int(sel.sum())
+        if n_b < min_n or len(labels) - n_b < min_n:
+            continue
+        num = num + n_b * mmd_rbf_loss(z[sel], z[~sel], sigmas)
+        den += n_b
+    return num / den if den else num
+
 def rbf_from_distance(distances, gamma=1, off_diag=False):
     rbf = (-gamma * distances**2).exp()
     if off_diag:
@@ -156,8 +187,9 @@ class Knowledge_distillation_fn(torch.nn.Module):
 
         self.weigh_distil_by_align_type = weigh_distil_by_align_type
 
-        ## alignment targets of student: OT plan of best teacher ('argmax'), or teachers weighted by softmax of their OT values ('softmax')
-        assert align_teacher_weighting in ['argmax', 'softmax'], f'Unknown align_teacher_weighting: {align_teacher_weighting}'
+        ## alignment targets of student: OT plan of best teacher ('argmax'), or teachers weighted by softmax of their OT values ('softmax'),
+        ## or one OT plan on the (weighted) average of the teachers' cosine similarities ('consensus'; see consensus_ot_clip_loss)
+        assert align_teacher_weighting in ['argmax', 'softmax', 'consensus'], f'Unknown align_teacher_weighting: {align_teacher_weighting}'
         self.align_teacher_weighting = align_teacher_weighting
         #if weigh_distil_by_align_type == 'sample':
         #    assert paired, "Cannot use sample-based weighting if dataset is not paired"
@@ -251,6 +283,27 @@ class Knowledge_distillation_fn(torch.nn.Module):
 
         return ot_clip_loss, ot_clip_loss_T
 
+
+    def consensus_ot_clip_loss(self, student_rna_latents, student_atac_latents, teacher_cosines, teacher_weights=None):
+        """OT-CLIP towards one transport plan computed on the consensus of the teachers: the (weighted) average of their ATAC x RNA cosine
+        similarity matrices of the batch (uniform weights by default). Same cross-entropy and scaling as the student branch of
+        ot_clip_loss_forward; the per-teacher plans collected in the teacher passes are discarded."""
+        K = len(teacher_cosines)
+        if teacher_weights is None:
+            teacher_weights = torch.full((K,), 1. / K, device=self.device)
+        consensus = sum(teacher_weights[k] * teacher_cosines[k] for k in range(K))   # (n_atac, n_rna)
+        plan = ot_solve(1 - consensus).plan                                          # uniform marginals, as the teachers' own plans
+        labels, labels_T = torch.argmax(plan, dim=1), torch.argmax(plan.T, dim=1)
+
+        student_temperature = self.get_temperature_scaling(self.student_temperature)
+        student_logits = torch.matmul(student_atac_latents, student_rna_latents.T) * torch.exp(1/student_temperature)
+        align_loss = torch.nn.functional.cross_entropy(student_logits, labels, reduction='none')
+        align_loss_T = torch.nn.functional.cross_entropy(student_logits.T, labels_T, reduction='none')
+        align_loss = 0.5 * (align_loss.mean() + align_loss_T.mean())
+
+        self.all_teacher_ot_plans = []
+        self.all_teacher_ot_values = []
+        return self.align_loss_scale * align_loss
 
     def forward(self, student_rna_latents, student_atac_latents, teacher_rna_latents, teacher_atac_latents, teacher_or_student, ot_clip_loss_weights=None, student_logits_scaling=None, teacher_logits_scaling=None):
 

@@ -1,0 +1,2 @@
+{"_comment": "Fig. 4 student (eclare_cortex_velmeshev_04164533, Sept 2025): teacher-weight temperature initialised at softplus^-1(1) and learned (current default: softplus^-1(0.005))",
+ "weights_temperature": 0.541324854612918}

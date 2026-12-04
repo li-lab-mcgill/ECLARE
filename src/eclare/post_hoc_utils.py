@@ -2956,7 +2956,7 @@ def differential_grn_analysis(
     return_tuple = (sex, celltype, condition, mdd_rna_sampled_group_seacells, mdd_atac_sampled_group_seacells, overlapping_target_genes, overlapping_tfs, scompreg_loglikelihoods, std_errs, tg_expressions, tfrps, tfrp_predictions, slopes, intercepts, intercept_stderrs)
     return return_tuple
 
-def compute_LR_grns(sex, celltype, mean_grn_df_filtered_dict, X_rna_dict, X_atac_dict, output_dir=None):
+def compute_LR_grns(sex, celltype, mean_grn_df_filtered_dict, X_rna_dict, X_atac_dict, output_dir=None, peak_gene_corr='argsort'):
 
     X_rna_control = torch.from_numpy(X_rna_dict[sex][celltype]['Control'].X.toarray())
     X_atac_control = torch.from_numpy(X_atac_dict[sex][celltype]['Control'].X.toarray())
@@ -2972,8 +2972,8 @@ def compute_LR_grns(sex, celltype, mean_grn_df_filtered_dict, X_rna_dict, X_atac
     overlapping_target_genes = mean_grn_df_filtered['TG'].unique()
     overlapping_tfs = mean_grn_df_filtered['TF'].unique()
 
-    mean_grn_df_filtered, tfrps_control, tg_expressions_control = get_scompreg_loglikelihood_full(mean_grn_df_filtered, X_rna_control, X_atac_control, overlapping_target_genes, overlapping_tfs, 'll_control')
-    mean_grn_df_filtered, tfrps_case, tg_expressions_case = get_scompreg_loglikelihood_full(mean_grn_df_filtered, X_rna_case, X_atac_case, overlapping_target_genes, overlapping_tfs, 'll_case')
+    mean_grn_df_filtered, tfrps_control, tg_expressions_control = get_scompreg_loglikelihood_full(mean_grn_df_filtered, X_rna_control, X_atac_control, overlapping_target_genes, overlapping_tfs, 'll_control', peak_gene_corr=peak_gene_corr)
+    mean_grn_df_filtered, tfrps_case, tg_expressions_case = get_scompreg_loglikelihood_full(mean_grn_df_filtered, X_rna_case, X_atac_case, overlapping_target_genes, overlapping_tfs, 'll_case', peak_gene_corr=peak_gene_corr)
 
     assert list(tfrps_control.keys()) == list(tfrps_case.keys())
     assert list(tg_expressions_control.keys()) == list(tg_expressions_case.keys())

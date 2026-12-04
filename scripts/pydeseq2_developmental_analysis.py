@@ -723,7 +723,7 @@ def main(subset_type=None, gene_activity_score_type=None, analyze_per_celltype=F
                 if idx == 0:
                     ax.set_ylabel('-log10(p_welch)', fontsize=10)
                 # Add panel letter (bold) with set name (not bold)
-                panel_letter = chr(97 + idx)  # a, b, c, d...
+                panel_letter = chr(65 + idx)  # A, B, C, D... (uppercase 2026-12-04)
                 ax.set_title(f'$\\mathbf{{{panel_letter}.}}$ {set_name}', fontsize=11)
                 ax.grid(axis='y', alpha=0.3)
                 if idx == 0:  # Add legend to first subplot
@@ -764,7 +764,7 @@ def main(subset_type=None, gene_activity_score_type=None, analyze_per_celltype=F
                 if idx == 0:
                     ax.set_ylabel('-log10(p_welch)', fontsize=10)
                 # Add panel letter (bold) with set name (not bold), continuing from first row
-                panel_letter = chr(97 + 4 + idx)  # e, f, g, h...
+                panel_letter = chr(65 + 4 + idx)  # E, F, G, H... (uppercase 2026-12-04)
                 ax.set_title(f'$\\mathbf{{{panel_letter}.}}$ {set_name}', fontsize=11)
                 ax.grid(axis='y', alpha=0.3)
                 if idx == 0:  # Add legend to first subplot

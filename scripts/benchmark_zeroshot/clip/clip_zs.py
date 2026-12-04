@@ -13,7 +13,7 @@ but only 0.95 for others).
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from io_utils import common_argparser, load_pair, load_native_eval, save_latents, save_native, write_json, RunRecorder, normalize_log1p, seurat_hvg, REPLICATE_SEEDS
+from io_utils import UNPAIRED_TARGETS, common_argparser, load_pair, load_native_eval, save_latents, save_native, write_json, RunRecorder, normalize_log1p, seurat_hvg, REPLICATE_SEEDS
 
 import numpy as np
 import scipy.sparse as sp
@@ -30,6 +30,18 @@ parser.add_argument('--num_units', type=int, default=256)
 parser.add_argument('--n_hvg', type=int, default=10000)
 parser.add_argument('--inference_dropout', action='store_true', help='target latents embedded with dropout active (p=0.3, seeded), as the published student validation')
 parser.add_argument('--save_teacher', action='store_true', help='also save teacher.pt (model and source-fitted preprocessing) for the native-protocol students')
+## degraded teachers (user request 2026-11-11; R3.1 noisy paired teacher data, R2.1/R3.3 source-only cell types); off by default
+parser.add_argument('--shuffle_pairs', type=float, default=0.0, help='fraction of source training nuclei whose ATAC profile is swapped with '
+                    'another nucleus of that fraction (corrupted pairing); 1 = no correct pair left')
+parser.add_argument('--drop_celltypes', nargs='+', default=[], help='source training nuclei of these cell types are removed (teacher never '
+                    'sees them)')
+## confidently wrong teacher (2026-11-13; confidence proxies vs LOSO weights): structured but wrong pairs; off by default
+parser.add_argument('--swap_celltypes', default='none', choices=['none', 'all', 'top2'], help='each source RNA nucleus of a swapped coarse class '
+                    'is paired with a random ATAC nucleus of another class: all = cyclic derangement of every class present, top2 = the two '
+                    'most abundant classes exchanged (other nuclei keep their true pair)')
+## Theme H (2026-11-12): donor adversary on the SOURCE nuclei (the teacher never sees the target's donors); off by default
+parser.add_argument('--batch_adv', type=float, default=0.0, help='DANN donor adversary on the source training nuclei: per-modality MLP classifier '
+                    'of the source donor from the latent through a gradient-reversal layer (encoder gradient x -w)')
 args = parser.parse_args()
 os.makedirs(args.outdir, exist_ok=True)
 rec = RunRecorder(args.outdir)
@@ -38,11 +50,48 @@ torch.manual_seed(seed); rng = np.random.default_rng(seed)
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
 with rec.phase('load'):
-    if args.target == 'MDD':  # teacher of the native MDD benchmark: source parts only, MDD evaluation nuclei are unpaired (below)
+    if args.target in UNPAIRED_TARGETS:  # teacher of the native MDD benchmark / Fig. 4 students: source parts only, target evaluation nuclei are unpaired (below)
         data = load_pair(args.source, args.target, args.rep, args.inputs_dir, parts=('source_train', 'source_heldout'))
-        data['target_eval'] = load_native_eval('MDD', args.rep, data['source_train']['rna'].var_names, data['source_train']['atac'].var_names, args.inputs_dir)
+        data['target_eval'] = load_native_eval(args.target, args.rep, data['source_train']['rna'].var_names, data['source_train']['atac'].var_names, args.inputs_dir)
     else:
         data = load_pair(args.source, args.target, args.rep, args.inputs_dir)
+
+if args.drop_celltypes:  # source-only cell types withheld from the teacher (both modalities)
+    keep = ~data['source_train']['rna'].obs['cell_type'].isin(args.drop_celltypes).values
+    print(f'drop_celltypes {args.drop_celltypes}: {int((~keep).sum())} of {len(keep)} source training nuclei removed', flush=True)
+    for m in ['rna', 'atac']:
+        data['source_train'][m] = data['source_train'][m][keep].copy()
+if args.shuffle_pairs > 0:  # corrupted pairing: ATAC profiles permuted among a random subset of source training nuclei
+    srng = np.random.default_rng(seed + 991)
+    n_src = data['source_train']['atac'].n_obs
+    sub = np.sort(srng.choice(n_src, int(round(args.shuffle_pairs * n_src)), replace=False))
+    order = np.arange(n_src); order[sub] = srng.permutation(sub)
+    data['source_train']['atac'] = data['source_train']['atac'][order].copy()
+    print(f'shuffle_pairs {args.shuffle_pairs}: {int((order != np.arange(n_src)).sum())} of {n_src} source pairs broken', flush=True)
+swap_map = {}
+if args.swap_celltypes != 'none':  # coarse classes of the dataset-specific labels; RNA of class c paired with ATAC of class swap_map[c]
+    COARSE = [('Micro', ['Micro', 'Macro', 'immune', 'T SKAP1']), ('OPC', ['OPC']), ('Oligo', ['Oligo', 'COP']), ('Astro', ['Astro', 'RG']),
+              ('Vasc', ['Endo', 'PC', 'Pericytes', 'VLMC', 'SMC', 'VSMC']),
+              ('InN', ['Inhibitory', 'InN', 'IN-', 'VIP', 'SST', 'PVALB', 'ADARB2', 'LAMP5', 'TH']), ('ExN', ['Excitatory', 'EN', 'IPC', 'L2', 'L3', 'L5', 'L6'])]
+    CYCLE = ['ExN', 'Oligo', 'InN', 'Astro', 'OPC', 'Micro', 'Vasc']  # neighbours in the cycle are different lineages
+    coarse = np.array([next((n for n, ks in COARSE if any(c.startswith(k) for k in ks)), 'other')
+                       for c in data['source_train']['rna'].obs['cell_type'].astype(str)])
+    assert (coarse != 'other').all(), sorted(set(data['source_train']['rna'].obs['cell_type'][coarse == 'other']))
+    present = [c for c in CYCLE if (coarse == c).any()]
+    if args.swap_celltypes == 'all':
+        swap_map = {c: present[(i + 1) % len(present)] for i, c in enumerate(present)}
+    else:
+        u, n_u = np.unique(coarse, return_counts=True); top = u[np.argsort(-n_u)][:2].tolist()
+        swap_map = {top[0]: top[1], top[1]: top[0]}
+    srng = np.random.default_rng(seed + 997)
+    order = np.arange(len(coarse))
+    for c, d in swap_map.items():
+        i_c, i_d = np.flatnonzero(coarse == c), np.flatnonzero(coarse == d)
+        order[i_c] = srng.choice(i_d, len(i_c), replace=True)
+    data['source_train']['atac'] = data['source_train']['atac'][order].copy()
+    data['source_train']['atac'].obs_names_make_unique()
+    print(f'swap_celltypes {args.swap_celltypes}: {swap_map}; {int(np.isin(coarse, list(swap_map)).sum())} of {len(coarse)} source pairs '
+          f'replaced; class sizes {dict(zip(*np.unique(coarse, return_counts=True)))}', flush=True)
 
 ## ---- ECLARE-style preprocessing, fitted on source training nuclei (clip_prep.EclarePrep; same formulas as the Fig. 2a run)
 src_rna, src_atac = data['source_train']['rna'], data['source_train']['atac']
@@ -57,7 +106,25 @@ with rec.phase('train'):
     params.update(num_units=args.num_units, num_layers=1, dropout_p=0.3, decoder_loss=None)
     temperature = params['teacher_temperature']
     model = CLIP(n_peaks=Xa.shape[1], n_genes=Xr.shape[1], **params).to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=0.001, weight_decay=0.01)
+    disc = None
+    if args.batch_adv > 0:
+        import torch.nn.functional as F
+
+        class GradReverse(torch.autograd.Function):
+            @staticmethod
+            def forward(ctx, x, w):
+                ctx.w = w
+                return x.view_as(x)
+
+            @staticmethod
+            def backward(ctx, g):
+                return -ctx.w * g, None
+        codes, donors = np.unique(src_rna.obs['donor'].astype(str).values, return_inverse=True)[::-1]
+        y_all = torch.as_tensor(codes, dtype=torch.long, device=device)  # rows of Xr / Xa (paired: one donor per nucleus)
+        disc = torch.nn.ModuleDict({m: torch.nn.Sequential(torch.nn.Linear(args.num_units, 128), torch.nn.ReLU(), torch.nn.Linear(128, len(donors)))
+                                    for m in ['rna', 'atac']}).to(device)
+        print(f'batch_adv {args.batch_adv}: {len(donors)} source donors', flush=True)
+    optimizer = torch.optim.AdamW(list(model.parameters()) + (list(disc.parameters()) if disc is not None else []), lr=0.001, weight_decay=0.01)
     n = Xr.shape[0]
     for epoch in range(args.epochs):
         model.train()
@@ -70,6 +137,10 @@ with rec.phase('train'):
             za, _ = model(a, modality=1)
             loss_atac, loss_rna = clip_loss(None, atac_latents=za, rna_latents=zr, temperature=temperature)
             loss = 0.5 * (loss_atac + loss_rna)
+            if disc is not None:
+                y = y_all[torch.as_tensor(idx, device=device)]
+                loss = loss + 0.5 * (F.cross_entropy(disc['rna'](GradReverse.apply(zr, args.batch_adv)), y)
+                                     + F.cross_entropy(disc['atac'](GradReverse.apply(za, args.batch_adv)), y))
             optimizer.zero_grad(); loss.backward(); optimizer.step()
             losses.append(loss.item())
         if epoch % 10 == 0 or epoch == args.epochs - 1:
@@ -102,6 +173,7 @@ write_json(os.path.join(args.outdir, 'info.json'), {
     'method': 'CLIP (ECLARE teacher base model, trained in the harness)', 'architecture': f'{args.num_units} units, 1 layer, dropout 0.3',
     'training': f'AdamW lr 1e-3 wd 0.01, batch {args.batch_size}, {args.epochs} epochs, teacher temperature {temperature:.4f} (raw parameter, as clip_pass)',
     'n_genes': int(Xr.shape[1]), 'n_peaks': int(Xa.shape[1]), 'n_source_train': int(n),
+    'shuffle_pairs': args.shuffle_pairs, 'drop_celltypes': args.drop_celltypes, 'swap_celltypes': args.swap_celltypes, 'swap_map': swap_map, 'batch_adv_source_donors': args.batch_adv,
     'preprocessing': 'RNA normalize_total+log1p, 10000 source HVGs; ATAC TF-IDF (source IDF)+normalize_total+log1p; per-feature scaling by source std, clip 10'})
 rec.write(n_source_train=int(n))
 print('done', flush=True)

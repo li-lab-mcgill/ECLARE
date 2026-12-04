@@ -716,6 +716,62 @@ def merged_dataset_setup(args, cell_group='Cell type', hvg_only=True, protein_co
         return rna.to_memory(), atac.to_memory(), cell_group, genes_to_peaks_binary_mask, genes_peaks_dict, atac_datapath, rna_datapath
 
 
+def upsample_mdd_nuclei(rna, atac, csv_path):
+    """
+    Duplicate MDD nuclei listed in csv_path (columns barcode, modality RNA / ATAC, reps) so that each occurs `reps` times in the data
+    (copies named '<barcode>_u<k>'); unlisted nuclei and reps <= 1 are kept once. The train / validation split (StratifiedShuffleSplit)
+    shuffles all nuclei, so copies are spread over the batches. E.g. nuclei of the lowest ordinal-pseudotime decile x4.
+    """
+    reps = pd.read_csv(csv_path)
+    out = []
+    for m, ad in (('RNA', rna), ('ATAC', atac)):
+        r = reps[reps['modality'].str.upper() == m].set_index('barcode')['reps'].reindex(ad.obs_names).fillna(1).astype(int).values
+        pieces = [ad]
+        for k in range(1, int(r.max())):
+            sel = np.where(r > k)[0]
+            s = ad[sel].copy(); s.obs_names = [f'{b}_u{k}' for b in ad.obs_names[sel]]
+            pieces.append(s)
+        new = anndata.concat(pieces, merge='same') if len(pieces) > 1 else ad
+        print(f'!!!! {m}: upsampled {int((r > 1).sum())} MDD nuclei (x{int(r.max())} max): {ad.n_obs} -> {new.n_obs} nuclei !!!!')
+        out.append(new)
+    return out[0], out[1]
+
+
+def append_aux_nuclei(rna, atac, aux_source, genes_by_peaks_str, reps_str, cell_group, batch_groups):
+    """
+    Append nuclei of an auxiliary dataset (e.g. developmental PFC_Zhu nuclei, files '<m>_<genes_by_peaks_str>_aligned_target_MDD.h5ad',
+    the same features as the MDD files aligned to that source) to the MDD RNA and ATAC data, as unpaired nuclei of each modality.
+    reps_str: replication count per cell type ('Cell type' column), e.g. 'RG:4,IPC:4,EN-fetal-early:2,EN-fetal-late:1'; cell types
+    not listed are left out; a count > 1 upsamples by duplication (copies get distinct names, '<source>_<barcode>_r<k>').
+    The auxiliary nuclei get their cell type as cell group (stratified splits and batches) and their donor as batch group.
+    """
+    reps = {k.strip(): int(v) for k, v in (x.rsplit(':', 1) for x in reps_str.split(','))}
+    out = []
+    for m, ad in (('rna', rna), ('atac', atac)):
+        aux = read_h5ad_without_raw(os.path.join(os.environ['DATAPATH'], aux_source, f'{m}_{genes_by_peaks_str}_aligned_target_MDD.h5ad'))
+        assert (aux.var_names == ad.var_names).all(), f'{aux_source} {m} features differ from the MDD features'
+        ct = aux.obs['Cell type'].astype(str).values
+        pieces = []
+        for t, r in reps.items():
+            sub = aux[ct == t]
+            for k in range(r):
+                s = AnnData(X=csr_matrix(sub.X), obs=pd.DataFrame(index=[f'{aux_source}_{b}_r{k}' for b in sub.obs_names]), var=ad.var)
+                s.obs[cell_group] = t
+                s.obs[batch_groups[m]] = sub.obs['Donor ID'].astype(str).values
+                pieces.append(s)
+        aux = anndata.concat(pieces)
+        aux.obs['aux_source'] = aux_source
+        X = ad.X if hasattr(ad.X, 'tocsr') else csr_matrix(ad.X)
+        obs = pd.concat([ad.obs.astype(object), aux.obs.astype(object)])
+        for c in [cell_group, batch_groups[m]]:
+            obs[c] = obs[c].astype(str)
+        from scipy.sparse import vstack
+        new = AnnData(X=vstack([X.tocsr(), aux.X.tocsr()]).tocsr().astype(X.dtype), obs=obs, var=ad.var)
+        print(f'!!!! {m}: appended {aux.n_obs} {aux_source} nuclei ({", ".join(f"{t} x{r}" for t, r in reps.items())}) to {ad.n_obs} nuclei !!!!')
+        out.append(new)
+    return out[0], out[1]
+
+
 def mdd_setup(
         args,
         cell_groups=dict({'atac':'ClustersMapped','rna':'Broad'}),
@@ -783,6 +839,14 @@ def mdd_setup(
             print('!!!! keeping only cells from ExN lineage (--mdd_exn_only) !!!!')
             atac = atac[atac.obs[cell_group].isin(['ExN'])].copy()
             rna = rna[rna.obs[cell_group].isin(['ExN'])].copy()
+
+        ## upsampling of listed MDD nuclei (opt-in, --mdd_upsample_csv: barcode, modality, reps)
+        if getattr(args, 'mdd_upsample_csv', None) is not None:
+            rna, atac = upsample_mdd_nuclei(rna, atac, args.mdd_upsample_csv)
+
+        ## auxiliary nuclei of another dataset aligned to these features (opt-in, --mdd_aux_source / --mdd_aux_reps)
+        if (getattr(args, 'mdd_aux_source', None) is not None) and (args.target_dataset == dataset) and (not overlapping_subjects_only):
+            rna, atac = append_aux_nuclei(rna, atac, args.mdd_aux_source, args.genes_by_peaks_str, args.mdd_aux_reps, cell_group, batch_groups)
 
     elif args.genes_by_peaks_str is None:
     
@@ -996,9 +1060,11 @@ def mdd_setup(
     print(f'Number of peaks and genes remaining: {n_peaks} peaks & {n_genes} genes')
 
     if return_type == 'loaders':
-        rna_train_loader, rna_valid_loader, rna_valid_idx, _, _, _, _, _, _ = create_loaders(rna, 'MDD', args.batch_size, args.total_epochs, cell_group_key=cell_group, batch_key=batch_groups['rna'], valid_only=False)
+        stride = getattr(args, 'mdd_aux_pure_stride', None)   # dataset-pure batches with auxiliary nuclei (opt-in)
+        pure = dict(pure_key='aux_source', pure_stride=stride) if (stride and 'aux_source' in rna.obs.columns) else {}
+        rna_train_loader, rna_valid_loader, rna_valid_idx, _, _, _, _, _, _ = create_loaders(rna, 'MDD', args.batch_size, args.total_epochs, cell_group_key=cell_group, batch_key=batch_groups['rna'], valid_only=False, **pure)
         atac.obs = atac.obs.rename(columns={'batch':'batch_og'}) # original batch column, different from subjects
-        atac_train_loader, atac_valid_loader, atac_valid_idx, atac_train_num_batches, atac_valid_num_batches, atac_train_n_batches_str_length, atac_valid_n_batches_str_length, atac_train_n_epochs_str_length, atac_valid_n_epochs_str_length = create_loaders(atac, 'mdd', args.batch_size, args.total_epochs, cell_group_key=cell_group, batch_key=batch_groups['atac'], valid_only=False)
+        atac_train_loader, atac_valid_loader, atac_valid_idx, atac_train_num_batches, atac_valid_num_batches, atac_train_n_batches_str_length, atac_valid_n_batches_str_length, atac_train_n_epochs_str_length, atac_valid_n_epochs_str_length = create_loaders(atac, 'mdd', args.batch_size, args.total_epochs, cell_group_key=cell_group, batch_key=batch_groups['atac'], valid_only=False, **pure)
         return rna_train_loader, atac_train_loader, atac_train_num_batches, atac_train_n_batches_str_length, atac_train_n_epochs_str_length, rna_valid_loader, atac_valid_loader, atac_valid_num_batches, atac_valid_n_batches_str_length, atac_valid_n_epochs_str_length, n_peaks, n_genes, atac_valid_idx, rna_valid_idx, genes_to_peaks_binary_mask
     elif return_type == 'data':
         return rna, atac, cell_group, genes_to_peaks_binary_mask, genes_peaks_dict, atac_datapath, rna_datapath
@@ -2251,7 +2317,7 @@ def teachers_setup(model_paths, args, device, return_type='loaders', dataset_idx
         args_tmp.genes_by_peaks_str = genes_by_peaks_str
 
         ## if disagreement between model and args, probably involves individual dev stages
-        are_dev_teachers = (dataset != model_metadata.metadata['source_dataset'])
+        are_dev_teachers = (dataset != model_metadata.metadata['source_dataset'].replace('multiome', '10x'))  # same 'multiome' -> '10x' renaming as dataset
         if not are_dev_teachers:
             args_tmp.source_dataset = dataset
         elif are_dev_teachers:

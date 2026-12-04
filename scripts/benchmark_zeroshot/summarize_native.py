@@ -21,9 +21,20 @@ import numpy as np
 import pandas as pd
 
 ## method: (label, mode, flags); order of the tables
+## updated students (2026-11-16 policy: Fig. 2 uses an updated model with dropout OFF at inference), from $OUTPATH/student_regime/<dir>:
+## two training families (no dropout / clean pass: dropout 0.3 with the modality MMD on a dropout-free pass) x consensus rules
+CANDIDATES = {
+    'eclare_p0c': ('ECLARE, updated (no dropout, consensus OT)', 'eclare_p0+mmd10+mid+otfused+fraw'),
+    'eclare_p0l': ('ECLARE, updated (no dropout, LOSO consensus OT)', 'eclare_p0+mmd10+mid+otfused+fraw+wloso'),
+    'eclare_p2c': ('ECLARE, updated (clean pass, consensus OT)', 'eclare_clean+mmd10+mid+otfused+fraw'),
+    'eclare_p2l': ('ECLARE, updated (clean pass, LOSO consensus OT)', 'eclare_clean+mmd10+mid+otfused+fraw+wloso'),
+    'kdclip_p0':  ('KD-CLIP, updated (no dropout)', 'kdclip_p0+mmd10+mid'),
+    'kdclip_p2':  ('KD-CLIP, updated (clean pass)', 'kdclip_clean+mmd10+mid'),
+}
 METHODS = {
-    'eclare':        ('ECLARE', 'inductive', ''),
-    'kdclip':        ('KD-CLIP', 'inductive', ''),
+    **{k: (lab, 'inductive', 'dropout off') for k, (lab, _) in CANDIDATES.items()},
+    'eclare':        ('ECLARE (published regime, dropout on)', 'inductive', ''),
+    'kdclip':        ('KD-CLIP (published regime, dropout on)', 'inductive', ''),
     'pub_eclare':    ('ECLARE (published model)', 'inductive', ''),
     'pub_kdclip':    ('KD-CLIP (published model)', 'inductive', ''),
     'glue':          ('GLUE', 'inductive', ''),
@@ -38,7 +49,8 @@ METHODS = {
     'clip_teacher':  ('CLIP teacher (zero-shot)', 'zero-shot', 'source-trained'),
 }
 ## Fig. 2a runs reused in the native tables: methods whose native use is training on paired data (no target training possible)
-REUSED = {'clip': 'CLIP (Fig. 2a, zero-shot)', 'scbutterfly': 'scButterfly (Fig. 2a, source-trained)', 'mojitoo': 'MOJITOO (Fig. 2a, vertical, source-trained)'}
+## (MOJITOO, a vertical method, appears in the zero-shot Fig. 2a only, not in the native-protocol benchmark: user decision 2026-11-16)
+REUSED = {'clip': 'CLIP (Fig. 2a, zero-shot)', 'scbutterfly': 'scButterfly (Fig. 2a, source-trained)'}
 ZS_LABELS = {'clip': 'CLIP', 'multivi': 'multiVI', 'glue': 'GLUE', 'scdart': 'scDART', 'scjoint': 'scJoint', 'seurat_bridge': 'Seurat v5 bridge',
              'scbutterfly': 'scButterfly', 'sccross': 'scCross', 'mojitoo': 'MOJITOO'}
 PAIRED_METRICS = ['1 - foscttm', 'ilisis', 'nmi', 'ari', 'clisis']
@@ -81,6 +93,8 @@ if __name__ == '__main__':
             rows += collect(root, m, 'source', 'native')
         for leaf in glob(os.path.join(root, '*', '*', '*')):
             rt.append(dict(method=m, leaf=leaf, **runtime(leaf)))
+    for m, (_, d) in CANDIDATES.items():  # updated students (student_regime leaves, scored by the same evaluator)
+        rows += collect(os.path.join(OUTPATH, 'student_regime', d), m, 'target', 'native')
     for m in ZS_LABELS:
         rows += collect(os.path.join(OUTPATH, f'{m}_zs{args.zeroshot_id}'), m, 'target', 'zeroshot')
     df = pd.DataFrame(rows)
@@ -97,8 +111,9 @@ if __name__ == '__main__':
          'validation nuclei (no FOSCTTM: no pairing). Inductive methods embed evaluation nuclei not seen in training; transductive '
          'methods (Cobolt, scCross, Seurat RNA reference) fit them, without their pairing. Reference-assisted methods also train on the '
          'paired brain datasets other than the target (all four for MDD), the data ECLARE\'s teachers are trained on. '
-         'KD-CLIP and ECLARE embed with dropout active at inference (p = 0.3), as in the published validation; all other methods, CLIP '
-         'included, embed deterministically. Dropout at inference raises iLISI (CLIP teachers: +0.25 to +0.35 on DLPFC_Anderson).', '']
+         'Updated KD-CLIP / ECLARE students (Fig. 2 candidates: no-dropout or clean-pass family, consensus or LOSO consensus OT) embed '
+         'with dropout off (eval mode), like every other method; the published-regime rows embed with dropout active (p = 0.3), as the '
+         'original validation, and are kept for reference. 1-FOSCTTM: original formulation.', '']
 
     ## ---------------------------------------------------------------- Exp 1
     p = nat[~nat.is_mdd]
@@ -129,8 +144,8 @@ if __name__ == '__main__':
               'KD-CLIP). For KD-CLIP and ECLARE, the zero-shot reference is CLIP (their teachers\' base model). Difference = native - zero-shot; '
               'mean ± SD over the 4 targets.', '',
               '| method | zero-shot reference | ' + ' | '.join(f'Δ {NAMES[c]}' for c in PAIRED_METRICS) + ' |', '|---|---|' + '---|' * len(PAIRED_METRICS)]
-        for m in ['eclare', 'kdclip', 'glue', 'multivi', 'scdart', 'scjoint', 'sccross', 'cobolt', 'seurat_bridge']:
-            ref = 'clip' if m in ('eclare', 'kdclip', 'cobolt') else m
+        for m in list(CANDIDATES) + ['eclare', 'kdclip', 'glue', 'multivi', 'scdart', 'scjoint', 'sccross', 'cobolt', 'seurat_bridge']:
+            ref = 'clip' if (m in ('eclare', 'kdclip', 'cobolt') or m in CANDIDATES) else m
             if m not in pt.index.get_level_values(0) or ref not in zs_pt.index.get_level_values(0):
                 continue
             d = (pt.loc[m] - zs_pt.loc[ref]).dropna(how='all')

@@ -26,6 +26,8 @@ import anndata as ad
 ## ------------------------------------------------------------------ constants
 DATASETS = ['DLPFC_Anderson', 'Midbrain_Adams', 'DLPFC_Ma', 'PFC_Zhu']  # order of hue_order in post_hoc_utils.combined_plot
 LABEL_COL = {'DLPFC_Anderson': 'predicted.id', 'Midbrain_Adams': 'cell_type', 'DLPFC_Ma': 'subclass', 'PFC_Zhu': 'Cell type'}
+UNPAIRED_TARGETS = ('MDD', 'Cortex_Velmeshev')  # targets with separate RNA and ATAC nuclei (no pairing; splits/<target>_{rna,atac}.csv)
+TARGET_REFERENCES = {'Cortex_Velmeshev': ['PFC_Zhu', 'PFC_V1_Wang']}  # teacher sources of the unpaired targets that do not use all four brain datasets (Fig. 4)
 DONOR_COL = {'DLPFC_Anderson': 'id', 'Midbrain_Adams': 'subject', 'DLPFC_Ma': 'samplename', 'PFC_Zhu': 'Donor ID'}
 REPLICATE_SEEDS = {0: 0, 1: 1, 2: 2}
 N_HELDOUT = 5000
@@ -117,16 +119,18 @@ def load_pair(source, target, rep, inputs_dir=INPUTS_DIR, parts=('source_train',
 
 
 ## ------------------------------------------------------------------ native-protocol benchmarks (methods trained on the target itself)
-def native_splits(target, rep, inputs_dir=INPUTS_DIR):
+def native_splits(target, rep, inputs_dir=INPUTS_DIR, mdd_pool='train'):
     """(train, eval, meta) per modality. Paired targets: the Fig. 2a split (same nuclei in both modalities; eval = the 5000 held-out
-    nuclei). MDD: separate RNA and ATAC nuclei (prepare_native.py: eval from the published students' validation nuclei)."""
+    nuclei). MDD: separate RNA and ATAC nuclei (prepare_native.py: eval from the published students' validation nuclei); training nuclei
+    = the 40,000-nucleus pool of the benchmark (mdd_pool='train', default) or every non-evaluation nucleus (mdd_pool='all', downstream)."""
     col = f'rep{rep}'
-    if target == 'MDD':
+    if target in UNPAIRED_TARGETS:
         out = {}
         for m in ['rna', 'atac']:
-            s = pd.read_csv(os.path.join(inputs_dir, 'splits', f'MDD_{m}.csv'), index_col=0, dtype={'barcode': str})
+            s = pd.read_csv(os.path.join(inputs_dir, 'splits', f'{target}_{m}.csv'), index_col=0, dtype={'barcode': str}, low_memory=False)
             s.index = s.index.astype(str)
-            out[m] = (s.index[s[col] == 'train'], s.index[s[col] == 'eval'], s[['cell_type', 'donor']])
+            tr = (s[col] == 'train') if mdd_pool == 'train' else (s[col] != 'eval')
+            out[m] = (s.index[tr], s.index[s[col] == 'eval'], s[['cell_type', 'donor']])
         return ({m: out[m][0] for m in out}, {m: out[m][1] for m in out}, {m: out[m][2] for m in out})
     train, heldout, meta = load_split(target, rep, inputs_dir)
     return {'rna': train, 'atac': train}, {'rna': heldout, 'atac': heldout}, {'rna': meta, 'atac': meta}
@@ -151,7 +155,7 @@ def native_features(target, refs=None, inputs_dir=INPUTS_DIR):
     return pd.Index(genes), pd.Index(tpeaks), src_peaks
 
 
-def load_native(target, rep, refs=None, n_train=None, n_ref=None, inputs_dir=INPUTS_DIR):
+def load_native(target, rep, refs=None, n_train=None, n_ref=None, inputs_dir=INPUTS_DIR, mdd_pool='train'):
     """
     Data of a native-protocol run, with the pairing of target nuclei hidden:
       target_train: {rna, atac} target training nuclei, barcodes renamed 'rna_<bc>' / 'atac_<bc>' and rows shuffled independently
@@ -162,10 +166,10 @@ def load_native(target, rep, refs=None, n_train=None, n_ref=None, inputs_dir=INP
     obs: cell_type, donor, part.
     """
     rng = np.random.default_rng(1000 + REPLICATE_SEEDS[rep])
-    train, evals, meta = native_splits(target, rep, inputs_dir)
+    train, evals, meta = native_splits(target, rep, inputs_dir, mdd_pool)
     genes, tpeaks, src_peaks = native_features(target, refs, inputs_dir)
     if n_train:
-        if target == 'MDD':
+        if target in UNPAIRED_TARGETS:
             train = {m: pd.Index(rng.choice(train[m], min(n_train, len(train[m])), replace=False)) for m in train}
         else:
             keep = pd.Index(rng.choice(train['rna'], min(n_train, len(train['rna'])), replace=False))
@@ -196,7 +200,7 @@ def load_native(target, rep, refs=None, n_train=None, n_ref=None, inputs_dir=INP
             out['refs'][s][m] = a
             del full
         assert (out['refs'][s]['rna'].obs_names == out['refs'][s]['atac'].obs_names).all()
-    if target != 'MDD':
+    if target not in UNPAIRED_TARGETS:
         assert (out['target_eval']['rna'].obs_names == out['target_eval']['atac'].obs_names).all()
     return out
 
@@ -216,13 +220,43 @@ def load_native_eval(target, rep, genes, peaks, inputs_dir=INPUTS_DIR):
 def save_native(outdir, target, ev, rna_latents, atac_latents):
     """latents of the target evaluation nuclei ev = {rna, atac} (rows in the order of ev; MDD: separate RNA and ATAC nuclei)"""
     save_latents(outdir, 'target_eval', rna_latents, atac_latents, ev['rna'].obs_names,
-                 atac_barcodes=ev['atac'].obs_names if target == 'MDD' else None)
+                 atac_barcodes=ev['atac'].obs_names if target in UNPAIRED_TARGETS else None)
+
+
+def batch_labels(target, modality, inputs_dir=INPUTS_DIR):
+    """batch labels of a target's nuclei (Theme H; batch/batch_labels.py): index = raw-file barcode; columns donor (+ MDD techbatch,
+    chemistry, sequencing / sample; + synbatch in the synthetic-batch inputs)"""
+    df = pd.read_csv(os.path.join(inputs_dir, 'batch_labels', f'{target}_{modality}.csv'), index_col=0, dtype=str)
+    df.index = df.index.astype(str)  # numeric barcodes (DLPFC_Ma) would otherwise be parsed as integers
+    return df
+
+
+def resolve_batch_key(target, key='auto', inputs_dir=INPUTS_DIR):
+    """'auto': synbatch in synthetic-batch inputs, MDD sequencing batch (techbatch), else donor"""
+    if key != 'auto':
+        return key
+    if 'synbatch' in batch_labels(target, 'rna', inputs_dir).columns:
+        return 'synbatch'
+    return 'techbatch' if target == 'MDD' else 'donor'
+
+
+def attach_batch(data, target, key, inputs_dir=INPUTS_DIR):
+    """obs['batch'] = batch label `key` for every target AnnData of a load_native() result (training barcodes are 'rna_<bc>' /
+    'atac_<bc>'); the reference datasets' nuclei get their donor (reference-assisted methods)"""
+    for part in ['target_train', 'target_eval']:
+        for m, a in data[part].items():
+            bc = [b.split('_', 1)[1] for b in a.obs_names] if part == 'target_train' else list(a.obs_names)
+            a.obs['batch'] = batch_labels(target, m, inputs_dir).loc[bc, key].astype(str).values
+    for s, d in data.get('refs', {}).items():
+        for m, a in d.items():
+            a.obs['batch'] = [f'{s}:{x}' for x in a.obs['donor'].astype(str)]
+    return data
 
 
 def native_argparser(description):
     from argparse import ArgumentParser
     parser = ArgumentParser(description=description)
-    parser.add_argument('--target', required=True, choices=DATASETS + ['MDD'])
+    parser.add_argument('--target', required=True, choices=DATASETS + list(UNPAIRED_TARGETS))
     parser.add_argument('--rep', type=int, required=True, choices=list(REPLICATE_SEEDS))
     parser.add_argument('--outdir', required=True, help='leaf directory <method_dir>/<target>/<none|ref|source>/<rep>')
     parser.add_argument('--source', default=None, help='single reference/teacher dataset (KD-CLIP, scButterfly)')
@@ -234,6 +268,8 @@ def reference_datasets(target, source=None):
     """References of reference-assisted methods: the brain datasets other than the target (all four for MDD), or one source"""
     if source:
         return [source]
+    if target in TARGET_REFERENCES:
+        return list(TARGET_REFERENCES[target])
     return [d for d in DATASETS if d != target]
 
 
@@ -434,8 +470,8 @@ class RunRecorder:
 def common_argparser(description):
     from argparse import ArgumentParser
     parser = ArgumentParser(description=description)
-    parser.add_argument('--source', required=True, choices=DATASETS)
-    parser.add_argument('--target', required=True, choices=DATASETS + ['MDD'], help='MDD: CLIP teachers of the native MDD benchmark only')
+    parser.add_argument('--source', required=True, choices=DATASETS + ['PFC_V1_Wang'])
+    parser.add_argument('--target', required=True, choices=DATASETS + list(UNPAIRED_TARGETS), help='MDD, Cortex_Velmeshev: CLIP teachers of the native benchmark / the Fig. 4 students only')
     parser.add_argument('--rep', type=int, required=True, choices=list(REPLICATE_SEEDS))
     parser.add_argument('--outdir', required=True, help='leaf directory <method_dir>/<target>/<source>/<rep>')
     parser.add_argument('--inputs_dir', default=INPUTS_DIR)

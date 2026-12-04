@@ -165,6 +165,38 @@ def merge_major_cell_group(atac, rna, args):
     return atac, rna, onto_overlap
 
 
+def pure_block_indices(labels, is_aux, batch_size, stride):
+    """
+    Batch order with dataset-pure batches (opt-in, used with auxiliary nuclei, see setup_utils.append_aux_nuclei): the main nuclei and the
+    auxiliary nuclei are each split into stratified batches of exactly batch_size (StratifiedBatchSampler, no shuffling), then one auxiliary
+    batch follows every `stride` main batches. Incomplete auxiliary batches are dropped and the incomplete main batch goes last, so the
+    pattern (and hence which batches are auxiliary) is the same for RNA and ATAC loaders whatever their numbers of main nuclei.
+    Returns flat positions (within `labels`) for AnnLoader(indices=..., batch_size=batch_size).
+    """
+    labels = np.asarray(labels)
+    def strat(idx):
+        if len(idx) == 0:
+            return idx
+        if len(idx) < 2 * batch_size:
+            return idx
+        s = StratifiedBatchSampler(labels[idx], batch_size=batch_size, shuffle=False)
+        return idx[np.hstack([b for b in s]).squeeze()]
+    m = strat(np.where(~is_aux)[0]); a = strat(np.where(is_aux)[0])
+    mb = [m[i:i + batch_size] for i in range(0, len(m), batch_size)]
+    ab = [a[i:i + batch_size] for i in range(0, len(a) - batch_size + 1, batch_size)]
+    last = [mb.pop()] if (len(mb) > 0 and len(mb[-1]) < batch_size) else []
+    out = []
+    while mb or ab:
+        for _ in range(stride):
+            if mb:
+                out.append(mb.pop(0))
+        if ab:
+            out.append(ab.pop(0))
+    print(f'!!!! dataset-pure batches: {int(sum(len(b) for b in out if is_aux[b[0]]) / batch_size)} auxiliary batches, one after every '
+          f'{stride} main batches; {int((~is_aux).sum())} main and {int(is_aux.sum())} auxiliary nuclei ({len(a) - int(sum(len(b) for b in out if is_aux[b[0]]))} auxiliary dropped) !!!!')
+    return np.hstack(out + last)
+
+
 def create_loaders(
         data: anndata.AnnData,
         dataset: str,
@@ -176,7 +208,11 @@ def create_loaders(
         standard: bool=False,
         split_type: str='stratified',
         split_key: str=None,
-        min_cells: int=12):
+        min_cells: int=12,
+        pure_key: str=None,
+        pure_stride: int=3):
+    ## pure_key (opt-in): obs column that is non-null for auxiliary nuclei (setup_utils.append_aux_nuclei); with split_type 'stratified'
+    ## (non-standard loaders), batches are then dataset-pure (pure_block_indices). Default None: mixed stratified batches, as in 2025 runs.
 
     if split_key is None:
         #split_key = cell_group_key
@@ -260,9 +296,12 @@ def create_loaders(
         valid_data = data[valid_idx].copy()
 
         if split_type == 'stratified':
-            valid_sampler = StratifiedBatchSampler(data.obs[split_key][valid_idx], batch_size=batch_size, shuffle=False)
-            valid_loader_indices = [(batch_indices,) for batch_indices in valid_sampler]
-            valid_loader_indices = np.hstack(valid_loader_indices).squeeze()   # stack, so can sensibly use batch_size argument for AnnLoader
+            if pure_key is not None:
+                valid_loader_indices = pure_block_indices(data.obs[split_key].values[valid_idx], data.obs[pure_key].notna().values[valid_idx], batch_size, pure_stride)
+            else:
+                valid_sampler = StratifiedBatchSampler(data.obs[split_key][valid_idx], batch_size=batch_size, shuffle=False)
+                valid_loader_indices = [(batch_indices,) for batch_indices in valid_sampler]
+                valid_loader_indices = np.hstack(valid_loader_indices).squeeze()   # stack, so can sensibly use batch_size argument for AnnLoader
 
             valid_loader = AnnLoader(valid_data, use_cuda=torch.cuda.is_available(), batch_size=batch_size, shuffle=False, indices=valid_loader_indices)
 
@@ -287,9 +326,12 @@ def create_loaders(
             train_data = data[train_idx].copy()
 
             if split_type == 'stratified':
-                train_sampler = StratifiedBatchSampler(data.obs[split_key][train_idx], batch_size=batch_size, shuffle=False)
-                train_loader_indices = [(batch_indices,) for batch_indices in train_sampler]
-                train_loader_indices = np.hstack(train_loader_indices).squeeze()   # stack, so can sensibly use batch_size argument for AnnLoader
+                if pure_key is not None:
+                    train_loader_indices = pure_block_indices(data.obs[split_key].values[train_idx], data.obs[pure_key].notna().values[train_idx], batch_size, pure_stride)
+                else:
+                    train_sampler = StratifiedBatchSampler(data.obs[split_key][train_idx], batch_size=batch_size, shuffle=False)
+                    train_loader_indices = [(batch_indices,) for batch_indices in train_sampler]
+                    train_loader_indices = np.hstack(train_loader_indices).squeeze()   # stack, so can sensibly use batch_size argument for AnnLoader
 
                 train_loader = AnnLoader(train_data, use_cuda=torch.cuda.is_available(), batch_size=batch_size, shuffle=False, indices=train_loader_indices)
 
@@ -608,7 +650,31 @@ def filter_mean_grn(mean_grn_df, mdd_rna, mdd_atac, deg_genes=None):
     
     return mean_grn_df, mdd_rna, mdd_atac
 
-def get_scompreg_loglikelihood_full(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs, column_name='log_gaussian_likelihood'):
+def peak_tg_correlation(peak_expressions, tg_expression, method='argsort'):
+    """
+    Correlation, across pseudobulks, between the accessibility of each linked peak (columns of peak_expressions) and the expression of the target gene.
+      'argsort'   Pearson correlation between the argsort (sorting permutation, stable) of each peak and the argsort of the target gene, as computed
+                  for the analyses of the manuscript. Note that this is not a rank correlation (ranks are the argsort of the argsort).
+      'spearman'  Spearman rank correlation (average ranks for ties); peaks or genes without variance get a correlation of 0.
+    Returns an array of shape (1, n_peaks).
+    """
+    if method == 'argsort':
+        peak_tg_expressions = np.concatenate([peak_expressions.argsort(dim=0, stable=True), tg_expression.argsort(dim=0, stable=True)[:,None]], axis=1)
+        peak_tg_correlations = np.corrcoef(peak_tg_expressions.T)[:-1, -1]
+    elif method == 'spearman':
+        from scipy.stats import rankdata
+        peak_ranks = rankdata(np.asarray(peak_expressions), axis=0)
+        tg_ranks = rankdata(np.asarray(tg_expression))
+        peak_ranks = peak_ranks - peak_ranks.mean(axis=0, keepdims=True)
+        tg_ranks = tg_ranks - tg_ranks.mean()
+        denom = np.sqrt((peak_ranks ** 2).sum(axis=0) * (tg_ranks ** 2).sum())
+        with np.errstate(divide='ignore', invalid='ignore'):
+            peak_tg_correlations = np.nan_to_num((peak_ranks * tg_ranks[:, None]).sum(axis=0) / denom, nan=0.0, posinf=0.0, neginf=0.0)
+    else:
+        raise ValueError(f'Unknown peak_gene_corr method: {method}')
+    return peak_tg_correlations[None, :]
+
+def get_scompreg_loglikelihood_full(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs, column_name='log_gaussian_likelihood', peak_gene_corr='argsort'):
 
     mean_grn_df_grouped = mean_grn_df.groupby('TG')
 
@@ -642,9 +708,7 @@ def get_scompreg_loglikelihood_full(mean_grn_df, X_rna, X_atac, overlapping_targ
         tg_expression = X_rna[:, tg_idx]
 
         ## compute peak-tg correlations
-        peak_tg_expressions = np.concatenate([peak_expressions.argsort(dim=0, stable=True), tg_expression.argsort(dim=0, stable=True)[:,None]], axis=1)
-        peak_tg_correlations = np.corrcoef(peak_tg_expressions.T)[:-1, -1]
-        peak_tg_correlations = peak_tg_correlations[None, :]
+        peak_tg_correlations = peak_tg_correlation(peak_expressions, tg_expression, method=peak_gene_corr)
 
         dist_weight = mean_grn_df_gene['weight'].values[None, :]
         B = mean_grn_df_gene['motif_score_norm'].values[None, :]
@@ -694,7 +758,7 @@ def get_scompreg_loglikelihood_full(mean_grn_df, X_rna, X_atac, overlapping_targ
 
     return mean_grn_df, tfrps, tg_expressions
 
-def get_scompreg_loglikelihood(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs):
+def get_scompreg_loglikelihood(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs, peak_gene_corr='argsort'):
 
     ## prototype on one gene
     #overlapping_target_genes = mdd_rna_sampled_group.var[mdd_rna_sampled_group.var['is_target_gene']].index.values
@@ -732,9 +796,7 @@ def get_scompreg_loglikelihood(mean_grn_df, X_rna, X_atac, overlapping_target_ge
         tg_expression = X_rna[:, tg_idx]
 
         ## compute peak-tg correlations
-        peak_tg_expressions = np.concatenate([peak_expressions.argsort(dim=0, stable=True), tg_expression.argsort(dim=0, stable=True)[:,None]], axis=1)
-        peak_tg_correlations = np.corrcoef(peak_tg_expressions.T)[:-1, -1]
-        peak_tg_correlations = peak_tg_correlations[None, :]
+        peak_tg_correlations = peak_tg_correlation(peak_expressions, tg_expression, method=peak_gene_corr)
 
         dist_weight = mean_grn_df_gene['weight'].values[None, :]
         B = mean_grn_df_gene['motif_score_norm'].values[None, :]

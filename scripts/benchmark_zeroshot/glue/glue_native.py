@@ -13,7 +13,7 @@ import os
 import sys
 import shutil
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from io_utils import native_argparser, load_native, save_native, write_json, RunRecorder, SourceFittedPCA, SourceFittedLSI, gene_coords, parse_peaks, REPLICATE_SEEDS
+from io_utils import native_argparser, load_native, save_native, write_json, RunRecorder, SourceFittedPCA, SourceFittedLSI, gene_coords, parse_peaks, REPLICATE_SEEDS, attach_batch, resolve_batch_key
 
 from itertools import chain
 import torch
@@ -21,6 +21,8 @@ import scglue
 
 parser = native_argparser('GLUE native-protocol runner')
 parser.add_argument('--inference_dropout', action='store_true', help='keep the encoder dropout active when encoding the evaluation nuclei')
+parser.add_argument('--batch_key', default=None, help="Theme H: GLUE's own batch correction (configure_dataset use_batch: batch-specific decoder "
+                    "and batch-conditioned discriminator) with this label (donor / techbatch / synbatch; auto = synbatch, MDD techbatch, else donor)")
 args = parser.parse_args()
 os.makedirs(args.outdir, exist_ok=True)
 rec = RunRecorder(args.outdir)
@@ -28,6 +30,9 @@ scglue.config.FORCE_TERMINAL = False
 
 with rec.phase('load'):
     data = load_native(args.target, args.rep, inputs_dir=args.inputs_dir)
+    if args.batch_key:
+        args.batch_key = resolve_batch_key(args.target, args.batch_key, args.inputs_dir)
+        attach_batch(data, args.target, args.batch_key, args.inputs_dir)
 
 ## genes with GRCh38 coordinates only (guidance graph)
 coords = gene_coords(args.inputs_dir)
@@ -55,8 +60,9 @@ with rec.phase('train'):
     rna, atac = prepare(rna, atac)
     guidance = scglue.genomics.rna_anchored_guidance_graph(rna, atac)
     scglue.graph.check_graph(guidance, [rna, atac])
-    scglue.models.configure_dataset(rna, 'NB', use_highly_variable=True, use_layer='counts', use_rep='X_pca')
-    scglue.models.configure_dataset(atac, 'NB', use_highly_variable=True, use_rep='X_lsi')
+    ub = 'batch' if args.batch_key else None
+    scglue.models.configure_dataset(rna, 'NB', use_highly_variable=True, use_layer='counts', use_rep='X_pca', use_batch=ub)
+    scglue.models.configure_dataset(atac, 'NB', use_highly_variable=True, use_rep='X_lsi', use_batch=ub)
     guidance_hvf = guidance.subgraph(chain(rna.var.query('highly_variable').index, atac.var.query('highly_variable').index)).copy()
     tmpdir = os.path.join(args.outdir, 'glue_tmp')
     glue = scglue.models.fit_SCGLUE({'rna': rna, 'atac': atac}, guidance_hvf, init_kws={'random_seed': REPLICATE_SEEDS[args.rep]},
@@ -94,6 +100,7 @@ with rec.phase('embed'):
 shutil.rmtree(tmpdir, ignore_errors=True)
 write_json(os.path.join(args.outdir, 'info.json'), {
     'method': 'GLUE', 'mode': 'inductive', 'scglue': scglue.__version__, 'model': 'SCGLUEModel (unpaired), fit_SCGLUE defaults',
+    'batch_correction': f"use_batch = {args.batch_key}" if args.batch_key else None,
     'embedding': 'encoder dropout active (p=0.2, seeded), BatchNorm in inference mode; dropout-off latents in *_nodropout.npz' if args.inference_dropout
                  else 'encode_data (inference mode, posterior mean)',
     'rna': '2000 HVG, PCA 100 (target training nuclei)', 'atac': 'LSI 100 (target training nuclei), all target peaks',

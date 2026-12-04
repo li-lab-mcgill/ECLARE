@@ -1,0 +1,2 @@
+{"_comment": "Fig. 3 student (eclare_mdd_16103846, April 2025 code): uniform average of the teachers' KD losses, OT-CLIP targets weighted by softmax over teachers of (1 - OT value); with --fixed_temperatures (T = 1)",
+ "weigh_distil_by_align_type": "none", "align_teacher_weighting": "softmax"}

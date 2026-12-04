@@ -80,12 +80,19 @@ class CLIP(nn.Module):
         final_dropout_position = hparams.get('final_dropout_position', 'after_relu')
         assert final_dropout_position in ['after_relu', 'before_relu'], f'Unknown final_dropout_position: {final_dropout_position}'
 
+        ## activation of the final encoder layer: 'relu' (default, as published) or 'none' (linear output before the L2 normalisation;
+        ## avoids the sparse, one-hot latents that ReLU + L2 gives students trained without dropout)
+        final_activation = hparams.get('final_activation', 'relu')
+        assert final_activation in ['relu', 'none'], f'Unknown final_activation: {final_activation}'
+
         ## encoders
         def encoder_layers(n_features):
             layers = []
             for layer_idx in range(num_layers):
                 layers.append(nn.Linear(n_features if layer_idx == 0 else num_units, num_units))
-                if (layer_idx == num_layers - 1) and (final_dropout_position == 'before_relu'):
+                if (layer_idx == num_layers - 1) and (final_activation == 'none'):
+                    layers += [nn.Dropout(p=dropout_p)]
+                elif (layer_idx == num_layers - 1) and (final_dropout_position == 'before_relu'):
                     layers += [nn.Dropout(p=dropout_p), nn.ReLU()]
                 else:
                     layers += [nn.ReLU(), nn.Dropout(p=dropout_p)]

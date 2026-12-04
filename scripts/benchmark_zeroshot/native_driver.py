@@ -43,12 +43,21 @@ METHODS = {
     'pub_eclare':    ('eclare_env',  'cpu', 'mdd/reembed_published_mdd.py',        'all',    ['native_mdd'], ['--model', 'eclare', '--inference_dropout'], 'native', None),
     'pub_kdclip':    ('eclare_env',  'cpu', 'mdd/reembed_published_mdd.py',        'source', ['native_mdd'], ['--model', 'kdclip', '--inference_dropout'], 'native', None),
     'pub_clip':      ('eclare_env',  'cpu', 'mdd/reembed_published_mdd.py',        'source', ['native_mdd'], ['--model', 'clip'], 'native', None),
+    ## Theme H (2026-11-12): methods with their own batch correction (batch key auto: synthetic batch; MDD sequencing batch; else donor)
+    'glue_batch':    ('glue_env',    'gpu', 'glue/glue_native.py',                 'none',   ['native_paired', 'native_mdd'], ['--batch_key', 'auto'], 'native', None),
+    'multivi_batch': ('scvi_env',    'gpu', 'multivi/multivi_native.py',           'ref',    ['native_paired', 'native_mdd'], ['--batch_key', 'auto'], 'native', None),
+    'harmony_ga':    ('eclare_env',  'cpu', 'batch/harmony_ga.py',                 'none',   ['native_paired', 'native_mdd'], [], 'native', None),
+    'harmony_ga_mod': ('eclare_env', 'cpu', 'batch/harmony_ga.py',                 'none',   ['native_paired', 'native_mdd'], ['--no_batch'], 'native', None),
+    ## zero-shot CLIP teachers of clip_teacher_nat08111004 re-embedding modified (synthetic-batch) targets
+    'clip_reembed':  ('eclare_env',  'gpu', 'batch/clip_reembed.py',               'source', ['native_paired'], [], 'native', None),
+    ## CLIP teachers trained with a donor adversary on the source nuclei (gradient reversal, weight 1); zero-shot on the target
+    'clip_badv':     ('eclare_env',  'gpu', 'clip/clip_zs.py',                     'source', ['native_paired', 'native_mdd'], ['--batch_adv', '1'], 'zeroshot', None),
 }
 
 parser = ArgumentParser()
 parser.add_argument('--id', default=None, help='benchmark ID (default: resume the current one, or start a new one)')
 parser.add_argument('--benchmarks', default='native_paired,native_mdd')
-parser.add_argument('--gpus', default='1,2,3,4,5,7,8,9')
+parser.add_argument('--gpus', default='1,2,3,4,5,7,8,9', help="GPU job slots; 'g_k' = an extra slot on GPU g (small jobs; see --busy_mb)")
 parser.add_argument('--methods', default='all')
 parser.add_argument('--cpu_slots', type=int, default=4)
 parser.add_argument('--eval_slots', type=int, default=6)
@@ -59,6 +68,9 @@ parser.add_argument('--gate', type=float, default=0.55, help='minimum target 1-F
 parser.add_argument('--force', default='')
 parser.add_argument('--smoke_only', action='store_true')
 parser.add_argument('--max_attempts', type=int, default=2)
+parser.add_argument('--targets', default='', help='comma-separated subset of targets (default: all of the benchmarks)')
+parser.add_argument('--reps', default='', help='comma-separated subset of replicates (default: all)')
+parser.add_argument('--reps_for', default='', help="per-method replicate subsets, e.g. 'multivi_batch=0;glue=0:1' (overrides --reps)")
 parser.add_argument('--busy_mb', type=int, default=1500, help='a GPU with more memory in use (by other processes) is skipped; GPUs have 11 GB and '
                     'native jobs use <= 4.3 GB, so a higher value lets a job share a GPU with a small external job (e.g. the scCross Fig. 2a grid)')
 args = parser.parse_args()
@@ -77,7 +89,8 @@ gpus = [g for g in args.gpus.split(',') if g != '']
 method_dir = lambda m: os.path.join(OUTPATH, f'{m}_nat{args.id}')
 leaf_of = lambda m, t, s, r: os.path.join(method_dir(m), t, s, str(r))
 base_env = dict(os.environ, OUTPATH=OUTPATH, DATAPATH=DATAPATH, ZS_INPUTS=INPUTS_DIR, ECLARE_ROOT=os.path.dirname(os.path.dirname(HERE)),
-                OPENBLAS_NUM_THREADS='4', OMP_NUM_THREADS='4', MKL_NUM_THREADS='4', NUMBA_NUM_THREADS='4', PYTHONNOUSERSITE='1', PYTHONUNBUFFERED='1', CUDA_DEVICE_ORDER='PCI_BUS_ID')
+                OPENBLAS_NUM_THREADS='4', OMP_NUM_THREADS='4', MKL_NUM_THREADS='4', NUMBA_NUM_THREADS='4', PYTHONNOUSERSITE='1', PYTHONUNBUFFERED='1', CUDA_DEVICE_ORDER='PCI_BUS_ID',
+                MKL_THREADING_LAYER='GNU')
 
 
 def log(msg):
@@ -106,7 +119,7 @@ def disk_free_gb():
 
 def gpu_busy(g):
     try:
-        out = subprocess.run(['nvidia-smi', '--query-gpu=memory.used', '--format=csv,noheader,nounits', '-i', g], capture_output=True, text=True, timeout=30)
+        out = subprocess.run(['nvidia-smi', '--query-gpu=memory.used', '--format=csv,noheader,nounits', '-i', g.split('_')[0]], capture_output=True, text=True, timeout=30)
         return int(out.stdout.strip()) > args.busy_mb
     except Exception:
         return False
@@ -149,8 +162,16 @@ def leaves(m):
         if b not in METHODS[m][4]:
             continue
         for t in TARGETS[b]:
+            if args.targets and t not in args.targets.split(','):
+                continue
             for s in sources_of(m, t):
                 for r in REPLICATE_SEEDS:
+                    rf = dict(x.split('=') for x in args.reps_for.split(';') if x)
+                    if m in rf:
+                        if str(r) not in rf[m].split(':'):
+                            continue
+                    elif args.reps and str(r) not in args.reps.split(','):
+                        continue
                     out.append((t, s, r))
     return sorted(out, key=lambda x: (not is_smoke(m, *x), x[0] == 'MDD', x[2], x[0], x[1]))
 
@@ -195,7 +216,7 @@ class Job:
         env, _, runner, kind, _, extra, evaluation, _ = METHODS[self.method]
         if self.phase == 'eval':
             cmd = [py('eclare_env'), os.path.join(HERE, 'evaluate_latents.py'), '--leaf', self.leaf, '--method', self.method, '--inputs_dir', INPUTS_DIR]
-            return cmd + (['--native'] if evaluation == 'native' else [])
+            return cmd + (['--native'] if evaluation == 'native' or self.target == 'MDD' else [])  # MDD (unpaired): native evaluation only
         extra = [x if x != 'TEACHERS' else '--teacher_dir' for x in extra]
         if '--teacher_dir' in extra:
             extra.insert(extra.index('--teacher_dir') + 1, method_dir('clip_teacher'))
@@ -206,7 +227,7 @@ class Job:
 
     def start(self, gpu=None):
         os.makedirs(self.leaf, exist_ok=True)
-        env = dict(base_env, CUDA_VISIBLE_DEVICES=gpu if gpu is not None else '')
+        env = dict(base_env, CUDA_VISIBLE_DEVICES=gpu.split('_')[0] if gpu is not None else '')  # slot '6_2' = second job slot on GPU 6
         if self.phase == 'eval':
             env['JAX_PLATFORMS'] = 'cpu'
         self.gpu, self.t0 = gpu, time.time()
