@@ -59,6 +59,9 @@ if __name__ == "__main__":
                         help='override default number of layers of teacher encoders')
     parser.add_argument('--eval_every', type=int, default=1,
                         help='evaluate on validation data every N epochs (and at the last epoch)')
+    parser.add_argument('--en_lineage_only', action='store_true', default=False,
+                        help='keep only excitatory-neuron-lineage nuclei of PFC_Zhu / PFC_V1_Wang (applied unconditionally by the code of '
+                             '2025-10-06 to the release; pass it to reproduce models trained in that window, e.g. the Fig. 5 teacher and student)')
     parser.add_argument('--mdd_exn_only', action='store_true', default=False,
                         help='keep only ExN nuclei from MDD data')
     parser.add_argument('--dropout_p', type=float, default=None,

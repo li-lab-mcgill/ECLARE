@@ -6,20 +6,21 @@ from sklearn.model_selection import StratifiedShuffleSplit, StratifiedKFold
 from collections import Counter
 import pandas as pd
 import os
+from eclare import config as _config
 import anndata
 #from anndata.experimental import AnnLoader
 from scipy.sparse import issparse
 from scipy.stats import linregress
 import h5py
 from warnings import warn
-from pybedtools import BedTool
 from glob import glob
 from tqdm import tqdm
-from scglue.genomics import Bed, window_graph
-from scglue.data import get_gene_annotation
-import networkx as nx
+## optional dependencies (pybedtools, scglue, networkx) are imported inside the functions that use them
 
-from eclare.custom_annloader import CustomAnnLoader as AnnLoader
+try:
+    from eclare.custom_annloader import CustomAnnLoader as AnnLoader
+except ImportError:  # anndata without the experimental AnnLoader: only the original package loaders (create_loaders) need it
+    AnnLoader = None
 
 class SparseData(Dataset):
     def __init__(self, X, celltypes, batches=None):
@@ -506,21 +507,11 @@ def get_memory_usage_h5ad(file_path):
         print(f"Total Memory Usage: {total_usage / (1024**3):.2f} GB")
 
 
-class PrintableLambda:
-    def __init__(self, func, name="CustomLambda"):
-        self.func = func
-        self.name = name
-
-    def __call__(self, *args, **kwargs):
-        return self.func(*args, **kwargs)
-
-    def __repr__(self):
-        return f"<PrintableLambda: {self.name}>"
-
-
+from eclare._utils import PrintableLambda  # moved to a dependency-free module; re-exported for compatibility
 
 def get_gene_peak_links(cre_gene_links_3d, cre_gene_links_crispr, cre_gene_links_eqtl):
 
+    from pybedtools import BedTool
     def load_links(filepath, psychscreen_cre_ensembl, chunksize=10000):
         filtered_rows = []
 
@@ -535,10 +526,10 @@ def get_gene_peak_links(cre_gene_links_3d, cre_gene_links_crispr, cre_gene_links
         df = pd.concat(filtered_rows)
         return df
 
-    psychscreen_bed_path = os.path.join(os.environ['datapath'], 'brainSCOPE', 'adult_bCREs.bed')
-    cre_gene_links_3d_path = os.path.join(os.environ['datapath'], 'SCREEN', 'Human-Gene-Links', 'V4-hg38.Gene-Links.3D-Chromatin.txt')
-    cre_gene_links_crispr_path = os.path.join(os.environ['datapath'], 'SCREEN', 'Human-Gene-Links', 'V4-hg38.Gene-Links.CRISPR.txt')
-    cre_gene_links_eqtl_path = os.path.join(os.environ['datapath'], 'SCREEN', 'Human-Gene-Links', 'V4-hg38.Gene-Links.eQTLs.txt')
+    psychscreen_bed_path = os.path.join(_config.datapath(), 'brainSCOPE', 'adult_bCREs.bed')
+    cre_gene_links_3d_path = os.path.join(_config.datapath(), 'SCREEN', 'Human-Gene-Links', 'V4-hg38.Gene-Links.3D-Chromatin.txt')
+    cre_gene_links_crispr_path = os.path.join(_config.datapath(), 'SCREEN', 'Human-Gene-Links', 'V4-hg38.Gene-Links.CRISPR.txt')
+    cre_gene_links_eqtl_path = os.path.join(_config.datapath(), 'SCREEN', 'Human-Gene-Links', 'V4-hg38.Gene-Links.eQTLs.txt')
 
     psychscreen_bed = BedTool(psychscreen_bed_path) # PsychSCREEN
     psychscreen_bed_df = psychscreen_bed.to_dataframe()
@@ -583,6 +574,7 @@ def get_unified_grns(grn_path):
 def filter_mean_grn(mean_grn_df, mdd_rna, mdd_atac, deg_genes=None):
 
     ## get peaks from GRNs
+    from pybedtools import BedTool
     peaks_df = pd.DataFrame(index=mdd_atac.var_names.str.split(':|-', expand=True)).reset_index()
     peaks_bedtool = BedTool.from_dataframe(peaks_df)
 
@@ -633,7 +625,7 @@ def filter_mean_grn(mean_grn_df, mdd_rna, mdd_atac, deg_genes=None):
     mdd_rna = mdd_rna[:, genes_indices]
 
     ## add unified GRN diffusion scores
-    #diffusion_scores_path = os.path.join(os.environ['DATAPATH'], 'brainSCOPE', 'Unified_GRN_diffusion.txt')
+    #diffusion_scores_path = os.path.join(_config.datapath(), 'brainSCOPE', 'Unified_GRN_diffusion.txt')
     #diffusion_scores = pd.read_csv(diffusion_scores_path, delimiter='\t')
     #unified_diffusions_scores = diffusion_scores[['TF','TG','Unified Score']] # also have cell-type specific scores
     #mean_grn_df = mean_grn_df.merge(unified_diffusions_scores, on=['TF', 'TG'], how='left')
@@ -650,12 +642,13 @@ def filter_mean_grn(mean_grn_df, mdd_rna, mdd_atac, deg_genes=None):
     
     return mean_grn_df, mdd_rna, mdd_atac
 
-def peak_tg_correlation(peak_expressions, tg_expression, method='argsort'):
+def peak_tg_correlation(peak_expressions, tg_expression, method='spearman'):
     """
     Correlation, across pseudobulks, between the accessibility of each linked peak (columns of peak_expressions) and the expression of the target gene.
-      'argsort'   Pearson correlation between the argsort (sorting permutation, stable) of each peak and the argsort of the target gene, as computed
-                  for the analyses of the manuscript. Note that this is not a rank correlation (ranks are the argsort of the argsort).
-      'spearman'  Spearman rank correlation (average ranks for ties); peaks or genes without variance get a correlation of 0.
+      'spearman'  (default) Spearman rank correlation (average ranks for ties); peaks or genes without variance get a correlation of 0.
+      'argsort'   legacy: Pearson correlation between the argsort (sorting permutation, stable) of each peak and the argsort of the
+                  target gene, as computed by the original (2025) GRN analysis. This is not a rank correlation (ranks are the argsort
+                  of the argsort); use it only to reproduce that analysis.
     Returns an array of shape (1, n_peaks).
     """
     if method == 'argsort':
@@ -674,7 +667,7 @@ def peak_tg_correlation(peak_expressions, tg_expression, method='argsort'):
         raise ValueError(f'Unknown peak_gene_corr method: {method}')
     return peak_tg_correlations[None, :]
 
-def get_scompreg_loglikelihood_full(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs, column_name='log_gaussian_likelihood', peak_gene_corr='argsort'):
+def get_scompreg_loglikelihood_full(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs, column_name='log_gaussian_likelihood', peak_gene_corr='spearman'):
 
     mean_grn_df_grouped = mean_grn_df.groupby('TG')
 
@@ -758,7 +751,7 @@ def get_scompreg_loglikelihood_full(mean_grn_df, X_rna, X_atac, overlapping_targ
 
     return mean_grn_df, tfrps, tg_expressions
 
-def get_scompreg_loglikelihood(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs, peak_gene_corr='argsort'):
+def get_scompreg_loglikelihood(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs, peak_gene_corr='spearman'):
 
     ## prototype on one gene
     #overlapping_target_genes = mdd_rna_sampled_group.var[mdd_rna_sampled_group.var['is_target_gene']].index.values
@@ -934,7 +927,8 @@ def scompreg_likelihood_ratio(tg_expression, tfrp):
 
 def gene_activity_score_adata(atac, rna):
 
-    ensembl_path = os.path.join(os.environ['DATAPATH'], 'ensembl_gene_positions.csv')
+    from pybedtools import BedTool
+    ensembl_path = os.path.join(_config.datapath(), 'ensembl_gene_positions.csv')
 
     ## Merge gene coordinates to RNA
     results = pd.read_csv(ensembl_path)
@@ -988,8 +982,11 @@ def gene_activity_score_adata(atac, rna):
 
 def gene_activity_score_glue(atac, rna):
     
+    import networkx as nx
+    from scglue.genomics import Bed, window_graph
+    from scglue.data import get_gene_annotation
     gene_ad = anndata.AnnData(var=pd.DataFrame(index=rna.var_names.to_list()))
-    get_gene_annotation(gene_ad, gtf=os.path.join(os.environ['DATAPATH'], 'gencode.v48.annotation.gtf.gz'), gtf_by='gene_name')
+    get_gene_annotation(gene_ad, gtf=os.path.join(_config.datapath(), 'gencode.v48.annotation.gtf.gz'), gtf_by='gene_name')
     gene_ad = gene_ad[:,gene_ad.var['chromStart'].notna()]
     rna = rna[:,gene_ad.var_names]
 

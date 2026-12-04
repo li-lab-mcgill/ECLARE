@@ -89,6 +89,12 @@ if __name__ == "__main__":
                         help='for KD-CLIP on unaligned targets (e.g. MDD), train student on full target features (genes_by_peaks_str of unaligned target data) rather than features aligned with the teacher')
     parser.add_argument('--eval_every', type=int, default=1,
                         help='evaluate on validation data every N epochs (and at the last epoch)')
+    parser.add_argument('--legacy_train_mode_validation', action='store_true', default=False,
+                        help='validate in train mode (dropout on) and return a train-mode student, as the original code did '
+                             '(sets the alignment-loss scale from dropout-noised embeddings); pass it to reproduce the Fig. 4 / Fig. 5 package students')
+    parser.add_argument('--en_lineage_only', action='store_true', default=False,
+                        help='keep only excitatory-neuron-lineage nuclei of PFC_Zhu / PFC_V1_Wang (applied unconditionally by the code of '
+                             '2025-10-06 to the release; pass it to reproduce models trained in that window, e.g. the Fig. 5 teacher and student)')
     parser.add_argument('--mdd_exn_only', action='store_true', default=False,
                         help='keep only ExN nuclei from MDD data')
     parser.add_argument('--mdd_aux_source', type=str, default=None,

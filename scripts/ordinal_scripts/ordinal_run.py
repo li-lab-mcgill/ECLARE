@@ -31,6 +31,9 @@ if __name__ == "__main__":
                         help='current options: source, target')
     parser.add_argument('--genes_by_peaks_str', type=str, default='827_by_1681',
                         help='indicator of peaks to genes mapping to skip processing')
+    parser.add_argument('--en_lineage_only', action='store_true', default=False,
+                        help='keep only excitatory-neuron-lineage nuclei of PFC_Zhu / PFC_V1_Wang (applied unconditionally by the code of '
+                             '2025-10-06 to the release; pass it to reproduce models trained in that window, e.g. the Fig. 5 teacher and student)')
     parser.add_argument('--total_epochs', type=int, default=2, metavar='E',
                         help='number of epochs for training')
     parser.add_argument('--batch_size', type=int, default=800, metavar='B',

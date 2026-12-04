@@ -728,6 +728,11 @@ def run_ECLARE(
     n_genes = int(args.genes_by_peaks_str.split('_')[0])
     n_peaks = int(args.genes_by_peaks_str.split('_')[-1])
 
+    ## Validation passes run in eval mode (dropout off) and the student is returned in eval mode. The original code validated in train
+    ## mode (dropout on), which also set the alignment-loss scale from dropout-noised embeddings, and returned a train-mode model;
+    ## --legacy_train_mode_validation reproduces it (models trained with that code, e.g. the Fig. 4 / Fig. 5 package students).
+    legacy_train_mode = bool(params.get('legacy_train_mode_validation', getattr(args, 'legacy_train_mode_validation', False)))
+
     # Instantiate student model with optimized parameters
     if student_model is None:
         student_model = CLIP(n_peaks=n_peaks, n_genes=n_genes, **params).to(device=device)
@@ -773,7 +778,8 @@ def run_ECLARE(
     ## Get metrics -- valid dataset
     with torch.inference_mode():
 
-        #student_model.eval()
+        if not legacy_train_mode:
+            student_model.eval()
 
         valid_losses = eclare_pass(
             args.target_dataset,
@@ -835,7 +841,8 @@ def run_ECLARE(
 
         with torch.inference_mode():
 
-            #student_model.eval()
+            if not legacy_train_mode:
+                student_model.eval()
 
             valid_losses = eclare_pass(
                 args.target_dataset,
@@ -868,6 +875,8 @@ def run_ECLARE(
             if trial.should_prune():
                 raise TrialPruned()
 
+    if not legacy_train_mode:
+        student_model.eval()
     return student_model, metrics
 
 

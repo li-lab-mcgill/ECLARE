@@ -3,16 +3,23 @@ import numpy as np
 import pandas as pd
 import scanpy as sc
 import os
+from eclare import config as _config
 from argparse import Namespace
 
-import socket
-hostname = socket.gethostname()
-problematic_hostname = "hlr-10gpu"  # replace this with actual hostname
-if hostname != problematic_hostname:
-    from pybedtools import BedTool
-else:
-    print(f"Warning: Skipping pybedtools import on {hostname} due to GLIBC incompatibility.")
-    BedTool = None  # or define a dummy fallback if necessary
+## pybedtools (needs the bedtools binary) is imported on first use through this proxy; celltypist inside the setups that use it
+class _LazyBedTool:
+    """pybedtools.BedTool, imported on first use."""
+
+    def __call__(self, *args, **kwargs):
+        from pybedtools import BedTool
+        return BedTool(*args, **kwargs)
+
+    def __getattr__(self, name):
+        from pybedtools import BedTool
+        return getattr(BedTool, name)
+
+
+BedTool = _LazyBedTool()
 
 
 #import bbknn
@@ -26,7 +33,6 @@ from pickle import dump as pkl_dump
 from pickle import load as pkl_load
 from functools import reduce
 from collections import defaultdict
-import celltypist
 from anndata import AnnData
 from glob import glob
 from datetime import datetime
@@ -84,7 +90,7 @@ def return_setup_func_from_dataset(dataset_name):
 
 def get_protein_coding_genes(rna):
 
-    ensembl_path = os.path.join(os.environ['DATAPATH'], 'ensembl_gene_positions.csv')
+    ensembl_path = os.path.join(_config.datapath(), 'ensembl_gene_positions.csv')
 
     protein_coding_genes = pd.read_csv(ensembl_path)
     protein_coding_genes = protein_coding_genes[protein_coding_genes['Gene type'] == 'protein_coding']
@@ -100,7 +106,7 @@ def get_genes_by_peaks(rna, atac, genes_to_peaks_mask_path, window_size = 1e6, f
             rna_var_tmp = rna.var.copy()
         else:
 
-            gene_positions_path = os.path.join(os.environ['DATAPATH'], 'ensembl_gene_positions.csv')
+            gene_positions_path = os.path.join(_config.datapath(), 'ensembl_gene_positions.csv')
 
             results = pd.read_csv(gene_positions_path)
             results = results.rename(columns={'Transcription start site (TSS)':'TSS start (bp)'})
@@ -265,7 +271,7 @@ def get_gas(rna, atac):
         if np.isin( ['Chromosome/scaffold name', 'Gene start (bp)', 'Gene end (bp)'] , rna.var.columns ).all():
             rna_var_tmp = rna.var
         else:
-            results = pd.read_csv(os.path.join(os.environ['DATAPATH'], 'ensembl_gene_positions.csv'))
+            results = pd.read_csv(os.path.join(_config.datapath(), 'ensembl_gene_positions.csv'))
             filt_chroms = [str(i) for i in range(1,23+1)] + ['X','Y']
             results = results[results['Chromosome/scaffold name'].isin(filt_chroms)]
             rna_var_tmp = pd.merge(rna.var, results, left_index=True, right_on='Gene name', how='left').set_index('Gene name')
@@ -582,7 +588,7 @@ def merge_datasets_union(
     ## create Bedtool from cCREs (highjack cre_bedtool via MDD peaks)
     #cre_bedtool = BedTool(cre_path)
 
-    mdd_atac_path = os.path.join(os.environ['DATAPATH'], 'mdd_data', 'mdd_atac_broad.h5ad')
+    mdd_atac_path = os.path.join(_config.datapath(), 'mdd_data', 'mdd_atac_broad.h5ad')
 
     mdd_atac = anndata.read_h5ad(mdd_atac_path, backed='r')
     mdd_peak_names = mdd_atac.var_names.str.split('-', expand=True)
@@ -685,7 +691,7 @@ def merged_dataset_setup(args, cell_group='Cell type', hvg_only=True, protein_co
 
     dataset = dataset.replace('merged_','').replace('imputed_','')
 
-    rna_datapath = atac_datapath = os.path.join(os.environ['DATAPATH'], f'merged_data/{dataset}')
+    rna_datapath = atac_datapath = os.path.join(_config.datapath(), f'merged_data/{dataset}')
 
 
     if args.genes_by_peaks_str is not None:
@@ -748,7 +754,7 @@ def append_aux_nuclei(rna, atac, aux_source, genes_by_peaks_str, reps_str, cell_
     reps = {k.strip(): int(v) for k, v in (x.rsplit(':', 1) for x in reps_str.split(','))}
     out = []
     for m, ad in (('rna', rna), ('atac', atac)):
-        aux = read_h5ad_without_raw(os.path.join(os.environ['DATAPATH'], aux_source, f'{m}_{genes_by_peaks_str}_aligned_target_MDD.h5ad'))
+        aux = read_h5ad_without_raw(os.path.join(_config.datapath(), aux_source, f'{m}_{genes_by_peaks_str}_aligned_target_MDD.h5ad'))
         assert (aux.var_names == ad.var_names).all(), f'{aux_source} {m} features differ from the MDD features'
         ct = aux.obs['Cell type'].astype(str).values
         pieces = []
@@ -788,7 +794,7 @@ def mdd_setup(
         keep_group=None,
         return_backed=False):
 
-    rna_datapath = atac_datapath = os.path.join(os.environ['DATAPATH'], 'mdd_data')
+    rna_datapath = atac_datapath = os.path.join(_config.datapath(), 'mdd_data')
 
     if args.genes_by_peaks_str is not None:
 
@@ -1072,7 +1078,7 @@ def mdd_setup(
 def pfc_zhu_setup(args, cell_group='Cell type', batch_group='Donor ID', hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, dataset='PFC_Zhu', \
     keep_group=[''], dev_group_key='dev_stage', dev_stages = ['EaFet', 'LaFet', 'Inf', 'Child', 'Adol', 'Adult']):
 
-    datapath = os.path.join(os.environ['DATAPATH'], 'PFC_Zhu')
+    datapath = os.path.join(_config.datapath(), 'PFC_Zhu')
     rna_datapath = atac_datapath = datapath
 
     EN_cell_type_branches = {
@@ -1135,10 +1141,13 @@ def pfc_zhu_setup(args, cell_group='Cell type', batch_group='Donor ID', hvg_only
 
         assert (keep_atac == keep_rna).all()
 
-        ## TMP - keep only ExNeu cells
-        print('!!!! TMP - keeping only cells from EN lineage !!!!')
-        keep_atac = keep_atac & atac.obs[cell_group].isin(EN_cell_type_branches.keys())
-        keep_rna = keep_rna & rna.obs[cell_group].isin(EN_cell_type_branches.keys())
+        ## optional restriction to the excitatory-neuron lineage (--en_lineage_only). It was applied unconditionally to every
+        ## preprocessed PFC_Zhu / PFC_V1_Wang load between 2025-10-06 and the code release: models trained in that window on these
+        ## datasets (e.g. the Fig. 5 teacher and KD-CLIP student) are reproduced with en_lineage_only=True; the default keeps all nuclei.
+        if getattr(args, 'en_lineage_only', False):
+            print('keeping only nuclei of the excitatory-neuron lineage (en_lineage_only)')
+            keep_atac = keep_atac & atac.obs[cell_group].isin(EN_cell_type_branches.keys())
+            keep_rna = keep_rna & rna.obs[cell_group].isin(EN_cell_type_branches.keys())
 
         atac = atac[keep_atac].to_memory()
         rna = rna[keep_rna].to_memory()
@@ -1289,11 +1298,12 @@ def pfc_zhu_setup(args, cell_group='Cell type', batch_group='Donor ID', hvg_only
 def cortex_velmeshev_setup(args, cell_group='Lineage', batch_group='subject', hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, return_backed=False, dataset='Cortex_Velmeshev',\
     keep_group=[''], dev_group_key='Age_Range', dev_stages=['2nd trimester', '3rd trimester', '0-1 years', '1-2 years', '2-4 years', '4-10 years', '10-20 years', 'Adult']):
     
-    datapath = os.path.join(os.environ['DATAPATH'], 'Cortex_Velmeshev')
+    import celltypist
+    datapath = os.path.join(_config.datapath(), 'Cortex_Velmeshev')
     atac_datapath = rna_datapath = datapath
 
-    adult_celltypist_model_path = os.path.join(os.environ['DATAPATH'], 'Adult_Human_PrefrontalCortex.pkl')
-    dev_celltypist_model_path = os.path.join(os.environ['DATAPATH'], 'Developing_Human_Brain.pkl')
+    adult_celltypist_model_path = os.path.join(_config.datapath(), 'Adult_Human_PrefrontalCortex.pkl')
+    dev_celltypist_model_path = os.path.join(_config.datapath(), 'Developing_Human_Brain.pkl')
 
     pfc_zhu_marker_genes = {
         #"NPC": ["PAX6"],
@@ -1568,7 +1578,7 @@ def cortex_velmeshev_setup(args, cell_group='Lineage', batch_group='subject', hv
 def pfc_v1_wang_setup(args, cell_group='type', batch_group='subject', hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, return_backed=False, dataset='PFC_V1_Wang',\
     keep_group=[''], dev_group_key='Group', dev_stages=['FirstTrim', 'SecTrim', 'ThirdTrim', 'Inf', 'Adol']):
 
-    datapath = os.path.join(os.environ['DATAPATH'], 'PFC_V1_Wang')
+    datapath = os.path.join(_config.datapath(), 'PFC_V1_Wang')
     atac_datapath = rna_datapath = datapath
 
     EN_cell_type_branches = { # missing in data: "EN-L4-IT-V1"
@@ -1650,10 +1660,13 @@ def pfc_v1_wang_setup(args, cell_group='type', batch_group='subject', hvg_only=T
 
         assert (keep_atac == keep_rna).all()
 
-        ## TMP - keep only ExNeu cells
-        print('!!!! TMP - keeping only cells from EN lineage !!!!')
-        keep_atac = keep_atac & atac.obs[cell_group].isin(EN_cell_type_branches.keys())
-        keep_rna = keep_rna & rna.obs[cell_group].isin(EN_cell_type_branches.keys())
+        ## optional restriction to the excitatory-neuron lineage (--en_lineage_only). It was applied unconditionally to every
+        ## preprocessed PFC_Zhu / PFC_V1_Wang load between 2025-10-06 and the code release: models trained in that window on these
+        ## datasets (e.g. the Fig. 5 teacher and KD-CLIP student) are reproduced with en_lineage_only=True; the default keeps all nuclei.
+        if getattr(args, 'en_lineage_only', False):
+            print('keeping only nuclei of the excitatory-neuron lineage (en_lineage_only)')
+            keep_atac = keep_atac & atac.obs[cell_group].isin(EN_cell_type_branches.keys())
+            keep_rna = keep_rna & rna.obs[cell_group].isin(EN_cell_type_branches.keys())
 
         atac = atac[keep_atac].to_memory()
         rna = rna[keep_rna].to_memory()
@@ -1794,7 +1807,7 @@ def pfc_v1_wang_setup(args, cell_group='type', batch_group='subject', hvg_only=T
 
 def dlpfc_anderson_setup(args, cell_group='predicted.id', batch_group='id', hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, dataset='DLPFC_Anderson'):
         
-    atac_datapath = rna_datapath = datapath = os.path.join(os.environ['DATAPATH'], 'DLPFC_Anderson')
+    atac_datapath = rna_datapath = datapath = os.path.join(_config.datapath(), 'DLPFC_Anderson')
 
     if args.genes_by_peaks_str is not None:
 
@@ -1927,8 +1940,9 @@ def dlpfc_anderson_setup(args, cell_group='predicted.id', batch_group='id', hvg_
 
 def midbrain_adams_setup(args, cell_group='cell_type', batch_group='subject', hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, dataset='Midbrain_Adams'):
     
-    atac_datapath = rna_datapath = datapath = os.path.join(os.environ['DATAPATH'], 'Midbrain_Adams')
-    celltypist_model_path = os.path.join(os.environ['DATAPATH'], 'Adult_Human_PrefrontalCortex.pkl')
+    import celltypist
+    atac_datapath = rna_datapath = datapath = os.path.join(_config.datapath(), 'Midbrain_Adams')
+    celltypist_model_path = os.path.join(_config.datapath(), 'Adult_Human_PrefrontalCortex.pkl')
 
     if args.genes_by_peaks_str is not None:
 
@@ -2072,7 +2086,7 @@ def midbrain_adams_setup(args, cell_group='cell_type', batch_group='subject', hv
 
 def dlpfc_ma_setup(args, cell_group='subclass', batch_group='samplename', hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, dataset='DLPFC_Ma'):
         
-    atac_datapath = rna_datapath = datapath = os.path.join(os.environ['DATAPATH'], 'DLPFC_Ma')
+    atac_datapath = rna_datapath = datapath = os.path.join(_config.datapath(), 'DLPFC_Ma')
 
     if args.genes_by_peaks_str is not None:
 
@@ -2225,7 +2239,7 @@ def get_genes_by_peaks_str(datasets = ["PFC_Zhu", "DLPFC_Anderson", "DLPFC_Ma", 
     import pandas as pd
     """
 
-    datapath = os.environ['DATAPATH']
+    datapath = _config.datapath()
 
     ## initialize dataframes
     genes_by_peaks_str_df = pd.DataFrame(index = datasets, columns = datasets)
@@ -2365,11 +2379,11 @@ def teachers_setup(model_paths, args, device, return_type='loaders', dataset_idx
 
 def spatialLIBD_setup(batch_size, total_epochs, cell_group='Cluster', hvg_only=True, protein_coding_only=True, return_type='loaders', return_raw_data=False, dataset='spatialLIBD'):
 
-    datapath = os.path.join(os.environ['DATAPATH'], 'spatialLIBD')
+    datapath = os.path.join(_config.datapath(), 'spatialLIBD')
 
     ## Load the data
-    sp = anndata.read_h5ad(os.path.join(os.environ['DATAPATH'], 'spatialLIBD', 'spatialLIBD.h5ad'))
-    coords = pd.read_csv(os.path.join(os.environ['DATAPATH'], 'spatialLIBD', 'spatialCoords.csv'))
+    sp = anndata.read_h5ad(os.path.join(_config.datapath(), 'spatialLIBD', 'spatialLIBD.h5ad'))
+    coords = pd.read_csv(os.path.join(_config.datapath(), 'spatialLIBD', 'spatialCoords.csv'))
 
     ## Change ENSG to gene name
     sp.var_names = sp.var['gene_name']
@@ -2401,13 +2415,13 @@ def spatialLIBD_setup(batch_size, total_epochs, cell_group='Cluster', hvg_only=T
 
 def mouse_brain_10x_setup(args, cell_group='GEX Graph-based', batch_group=None, hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, dataset='mouse_brain_10x', chain_file_name=None):
 
-    atac_datapath = rna_datapath = datapath = os.path.join(os.environ['DATAPATH'], 'mouse_brain_10x')
+    atac_datapath = rna_datapath = datapath = os.path.join(_config.datapath(), 'mouse_brain_10x')
     
     ## Lift data from mm10 to hg38 and save as MuData object. Skip the rest of setup
     if chain_file_name is not None: #'mm10ToHg38.over.chain.gz'
         
         ## Load the original data
-        mudata = muon_read_10x_h5(os.path.join(os.environ['DATAPATH'], 'mouse_brain_10x', 'M_Brain_Chromium_Nuc_Isolation_vs_SaltyEZ_vs_ComplexTissueDP_filtered_feature_bc_matrix.h5'))
+        mudata = muon_read_10x_h5(os.path.join(_config.datapath(), 'mouse_brain_10x', 'M_Brain_Chromium_Nuc_Isolation_vs_SaltyEZ_vs_ComplexTissueDP_filtered_feature_bc_matrix.h5'))
 
         rna = mudata['rna']
         atac = mudata['atac']
@@ -2419,7 +2433,7 @@ def mouse_brain_10x_setup(args, cell_group='GEX Graph-based', batch_group=None, 
         atac_intervals_bed = BedTool.from_dataframe(atac_intervals_df)
 
         os.environ["PATH"] = os.path.expanduser("~/bin") + ":" + os.environ["PATH"] # add path to liftOver
-        chain_file_path = os.path.join(os.environ['DATAPATH'], chain_file_name)
+        chain_file_path = os.path.join(_config.datapath(), chain_file_name)
         lifted_intervals_bed = atac_intervals_bed.liftover(chain_file_path, unmapped=os.path.join(datapath, 'mouse_brain_10x_peak_beds_unmapped_mm10ToHg38.bed'), liftover_args='-minMatch=0.8')
         lifted_intervals_df = lifted_intervals_bed.to_dataframe()
         lifted_intervals_df['intervals'] = lifted_intervals_df['chrom'] + ':' + lifted_intervals_df['start'].astype(str) + '-' + lifted_intervals_df['end'].astype(str)
@@ -2481,7 +2495,7 @@ def mouse_brain_10x_setup(args, cell_group='GEX Graph-based', batch_group=None, 
         atac.obs = atac.obs.join(cluster_labels, how='left')
 
         ## Map mouse genes to human genes
-        mouse_to_human_dict = pd.read_csv(os.path.join(os.environ['DATAPATH'], 'mouse_CRGm38_with_human_orthologs.tsv'), sep='\t')
+        mouse_to_human_dict = pd.read_csv(os.path.join(_config.datapath(), 'mouse_CRGm38_with_human_orthologs.tsv'), sep='\t')
         mouse_to_human_dict = mouse_to_human_dict.drop_duplicates(subset=['Gene name'])
         mouse_to_human_map = mouse_to_human_dict.set_index('Gene name')['Human gene name']
         rna.var_names = rna.var_names.map(mouse_to_human_map)
@@ -2577,7 +2591,7 @@ def mouse_brain_10x_setup(args, cell_group='GEX Graph-based', batch_group=None, 
 
 def pbmc_10x_setup(args, cell_group='seurat_annotations', batch_group=None, hvg_only=False, protein_coding_only=True, do_gas=False, do_peak_gene_alignment=True, return_type='loaders', return_raw_data=False, dataset='pbmc_10x'):
 
-    atac_datapath = rna_datapath = datapath = os.path.join(os.environ['DATAPATH'], 'pbmc_10x')
+    atac_datapath = rna_datapath = datapath = os.path.join(_config.datapath(), 'pbmc_10x')
 
     if args.genes_by_peaks_str is not None:
 

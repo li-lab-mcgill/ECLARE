@@ -1,4 +1,5 @@
 import os
+from eclare import config as _config
 import sys
 from glob import glob
 from sklearn.model_selection import StratifiedShuffleSplit
@@ -332,7 +333,7 @@ def match_analyses(similarities, datasets):
 
 def ECLARE_loss_and_metrics_plot(clip_job_id, ignore_losses=['cLISI'], remove_MDD=True):
 
-    data = pd.read_csv(os.path.join(os.environ['OUTPATH'], f'multisource_align_{clip_job_id}', 'training_log.csv', index_col=0))
+    data = pd.read_csv(os.path.join(_config.outpath(), f'multisource_align_{clip_job_id}', 'training_log.csv', index_col=0))
     data = data.loc[:,~data.isna().all()]
     data = data.loc[:, ~data.columns.str.contains('|'.join(ignore_losses))] if len(ignore_losses) > 0 else data
     data = data.ffill()
@@ -373,7 +374,7 @@ def ECLARE_loss_and_metrics_plot(clip_job_id, ignore_losses=['cLISI'], remove_MD
 
 def CLIP_loss_and_metrics_plot(clip_job_id):
 
-    metrics_paths = glob(os.path.join(os.environ['OUTPATH'], f'clip_{clip_job_id}/**/**/**/metrics.csv'))
+    metrics_paths = glob(os.path.join(_config.outpath(), f'clip_{clip_job_id}/**/**/**/metrics.csv'))
 
     for metrics_path in metrics_paths:
         metrics = pd.read_csv(metrics_path)
@@ -389,7 +390,7 @@ def CLIP_loss_and_metrics_plot(clip_job_id):
 def get_metrics(method, job_id, target_only=False):
 
     method_job_id = f'{method}_{job_id}'
-    paths_root = os.path.join(os.environ['OUTPATH'], method_job_id)
+    paths_root = os.path.join(_config.outpath(), method_job_id)
 
     ## retain leaf directories only
     paths, all_data_source, all_data_target = [], [], []
@@ -827,7 +828,7 @@ def run_SEACells(adata_train, adata_apply, build_kernel_on, redo_umap=False, key
 def get_metrics(method, job_id, target_only=False):
 
     method_job_id = f'{method}_{job_id}'
-    paths_root = os.path.join(os.environ['OUTPATH'], method_job_id)
+    paths_root = os.path.join(_config.outpath(), method_job_id)
 
     ## retain leaf directories only
     paths, all_data_source, all_data_target = [], [], []
@@ -1606,7 +1607,7 @@ def load_model_and_metadata(student_job_id, best_model_idx, device, target_datas
     ## replace 'multiome' by '10x'
     best_model_idx = best_model_idx.replace('multiome', '10x')
  
-    paths_root = os.path.join(os.environ['OUTPATH'], student_job_id)
+    paths_root = os.path.join(_config.outpath(), student_job_id)
     student_model_path = os.path.join(paths_root, target_dataset, best_model_idx, 'model_uri.txt')
 
     ## Load the model and metadata
@@ -1615,12 +1616,12 @@ def load_model_and_metadata(student_job_id, best_model_idx, device, target_datas
         model_uri = model_uris[0]
 
     ## Set tracking URI to ECLARE_ROOT/mlruns and load model & metadata
-    mlflow.set_tracking_uri(os.path.join(os.environ['ECLARE_ROOT'], 'mlruns'))
+    mlflow.set_tracking_uri(os.path.join(_config.eclare_root(), 'mlruns'))
 
     run_id = model_uri.split('/')[1]
     print(f'run_id: {run_id}')
 
-    model_dir = os.path.join(os.environ['ECLARE_ROOT'], "mlruns", '*', run_id, "artifacts", "trained_model")
+    model_dir = os.path.join(_config.eclare_root(), "mlruns", '*', run_id, "artifacts", "trained_model")
     model_dirs = glob(model_dir)
     if (len(model_dirs) == 0) and (len(model_uris) > 1):
         model_dirs = [model_uris[1].replace('file://', '')]  # model logged to another tracking store, use file URI
@@ -1640,7 +1641,23 @@ def load_model_and_metadata(student_job_id, best_model_idx, device, target_datas
     return student_model, student_model_metadata
 
 ## functions for pyDESeq2 on counts data
-def get_pseudo_replicates_counts(sex, celltype, rna_scaled_with_counts, mdd_rna_var, rna_celltype_key, rna_condition_key, rna_sex_key, rna_subject_key, pseudo_replicates='Subjects', overlapping_only=False):
+def _match_sex(labels, sex, sex_match='exact'):
+    """Boolean mask of the nuclei of one sex. 'exact' (default) compares lower-cased labels; 'substring' (legacy) uses str.contains,
+    so that 'male' also matches 'female', as in the original (2025) GRN and DESeq2 analyses."""
+    labels = labels.astype(str).str.lower()
+    if sex_match == 'exact':
+        return labels == sex.lower()
+    if sex_match == 'substring':
+        return labels.str.contains(sex.lower())
+    raise ValueError(f"sex_match must be 'exact' or 'substring', not {sex_match!r}")
+
+
+def get_pseudo_replicates_counts(sex, celltype, rna_scaled_with_counts, mdd_rna_var, rna_celltype_key, rna_condition_key, rna_sex_key, rna_subject_key, pseudo_replicates='Subjects', overlapping_only=False,
+                                 sex_match='exact', legacy_positional_var=False):
+    """Pseudo-replicate (donor or SEACell) raw-count pseudobulks of one sex x cell type, for DESeq2.
+    legacy_positional_var=True reproduces the original (2025) behaviour, which kept the raw-count genes present in the processed data in
+    raw order and then overwrote their labels with mdd_rna_var by position (gene labels scrambled); by default genes are matched by name.
+    sex_match: see _match_sex (legacy 'substring' was used by the SEACells branch)."""
 
     if pseudo_replicates == 'SEACells':
         ## learn SEACell assignments based on processed data to apply onto counts data
@@ -1654,7 +1671,7 @@ def get_pseudo_replicates_counts(sex, celltype, rna_scaled_with_counts, mdd_rna_
             rna_indices = pd.DataFrame({
                 'is_celltype': rna_scaled_with_counts.obs[rna_celltype_key].str.startswith(celltype),
                 'is_condition': rna_scaled_with_counts.obs[rna_condition_key].str.startswith(condition),
-                'is_sex': rna_scaled_with_counts.obs[rna_sex_key].str.lower().str.contains(sex.lower()),
+                'is_sex': _match_sex(rna_scaled_with_counts.obs[rna_sex_key], sex, sex_match),
             }).prod(axis=1).astype(bool).values.nonzero()[0]
 
             rna_sampled = rna_scaled_with_counts[rna_indices]
@@ -1698,7 +1715,10 @@ def get_pseudo_replicates_counts(sex, celltype, rna_scaled_with_counts, mdd_rna_
 
         ## concatenate all SEACell counts data across conditions
         mdd_seacells_counts_adata = anndata.concat(mdd_seacells_counts_dict.values(), axis=0)
-        mdd_seacells_counts_adata = mdd_seacells_counts_adata[:, mdd_seacells_counts_adata.var_names.isin(mdd_rna_var.index)]
+        if legacy_positional_var:  # original behaviour: labels overwritten by position (scrambled)
+            mdd_seacells_counts_adata = mdd_seacells_counts_adata[:, mdd_seacells_counts_adata.var_names.isin(mdd_rna_var.index)]
+        else:  # genes matched by name, in the order of mdd_rna_var
+            mdd_seacells_counts_adata = mdd_seacells_counts_adata[:, mdd_rna_var.index].copy()
         mdd_seacells_counts_adata.var = mdd_rna_var
 
         counts = mdd_seacells_counts_adata.X.astype(int).toarray()
@@ -1742,7 +1762,10 @@ def get_pseudo_replicates_counts(sex, celltype, rna_scaled_with_counts, mdd_rna_
             mdd_subjects_counts_dict[subject] = rna_subject_counts_ad
 
         mdd_subjects_counts_adata = anndata.concat(mdd_subjects_counts_dict.values(), axis=0)
-        mdd_subjects_counts_adata = mdd_subjects_counts_adata[:, mdd_subjects_counts_adata.var_names.isin(mdd_rna_var.index)]
+        if legacy_positional_var:  # original behaviour: labels overwritten by position (scrambled)
+            mdd_subjects_counts_adata = mdd_subjects_counts_adata[:, mdd_subjects_counts_adata.var_names.isin(mdd_rna_var.index)]
+        else:  # genes matched by name, in the order of mdd_rna_var
+            mdd_subjects_counts_adata = mdd_subjects_counts_adata[:, mdd_rna_var.index].copy()
         mdd_subjects_counts_adata.var = mdd_rna_var
 
         counts = mdd_subjects_counts_adata.X.astype(int)#.toarray()
@@ -1795,8 +1818,8 @@ def assign_to_dicts(sex, celltype, condition, X_rna, X_atac, overlapping_target_
 
 ## check overlap of DEGs and DARs
 def check_overlap_of_degs_and_dars(significant_genes):
-    maitra_female_degs_df   = pd.read_excel(os.path.join(os.environ['DATAPATH'], 'Maitra_et_al_supp_tables.xlsx'), sheet_name='SupplementaryData7', header=2)
-    doruk_peaks_df          = pd.read_csv(os.path.join(os.environ['DATAPATH'], 'combined', 'cluster_DAR_0.2.tsv'), sep='\t')
+    maitra_female_degs_df   = pd.read_excel(os.path.join(_config.datapath(), 'Maitra_et_al_supp_tables.xlsx'), sheet_name='SupplementaryData7', header=2)
+    doruk_peaks_df          = pd.read_csv(os.path.join(_config.datapath(), 'combined', 'cluster_DAR_0.2.tsv'), sep='\t')
     #maitra_male_degs_df = pd.read_excel(os.path.join(datapath, 'Maitra_et_al_supp_tables.xlsx'), sheet_name='SupplementaryData5', header=2)
 
     deg_dict = maitra_female_degs_df.groupby('cluster_id.female')['gene'].unique().to_dict()
@@ -2099,7 +2122,7 @@ def merge_grn_lr_filtered(mean_grn_df, lr_filtered, output_dir):
     peaks = scglue.genomics.Bed(mean_grn_df_filtered.assign(name=mean_grn_df_filtered['enhancer']))
 
     gene_ad = anndata.AnnData(var=pd.DataFrame(index=mean_grn_df_filtered['TG'].to_list()))
-    scglue.data.get_gene_annotation(gene_ad, gtf=os.path.join(os.environ['DATAPATH'], 'gencode.v48.annotation.gtf.gz'), gtf_by='gene_name')
+    scglue.data.get_gene_annotation(gene_ad, gtf=os.path.join(_config.datapath(), 'gencode.v48.annotation.gtf.gz'), gtf_by='gene_name')
     genes = scglue.genomics.Bed(gene_ad.var)
 
     #genes = scglue.genomics.Bed(mdd_rna[:, mdd_rna.var['chrom'].notna()].var.assign(name=mdd_rna[:, mdd_rna.var['chrom'].notna()].var_names))
@@ -2133,12 +2156,12 @@ def merge_grn_lr_filtered(mean_grn_df, lr_filtered, output_dir):
 ## gene set enrichment analyses
 def get_brain_gmt():
     
-    brain_gmt_path = os.path.join(os.environ['DATAPATH'], 'BrainGMTv2_HumanOrthologs.gmt')
+    brain_gmt_path = os.path.join(_config.datapath(), 'BrainGMTv2_HumanOrthologs.gmt')
     brain_gmt = gp.parser.read_gmt(brain_gmt_path)
     brain_gmt_names = pd.Series(list(brain_gmt.keys()))
     brain_gmt_prefix_unique = np.unique([name.split('_')[0] for name in brain_gmt_names])
 
-    brain_gmt_wGO_path = os.path.join(os.environ['DATAPATH'], 'BrainGMTv2_wGO_HumanOrthologs.gmt')
+    brain_gmt_wGO_path = os.path.join(_config.datapath(), 'BrainGMTv2_wGO_HumanOrthologs.gmt')
     brain_gmt_wGO = gp.parser.read_gmt(brain_gmt_wGO_path)
     brain_gmt_wGO_names = pd.Series(list(brain_gmt_wGO.keys()))
     brain_gmt_wGO_prefix_unique = np.unique([name.split('_')[0] for name in brain_gmt_wGO_names])
@@ -2173,15 +2196,15 @@ def get_brain_gmt():
     brain_gmt_cortical_wGO = {k:v for k,v in brain_gmt_wGO.items() if k in keep_cortical_gmt_wGO}
 
     ## save brain_gmt_cortical and brain_gmt_cortical_wGO as gmt files (if don't already exist)
-    if not os.path.exists(os.path.join(os.environ['DATAPATH'], 'brain_gmt_cortical.gmt')):
+    if not os.path.exists(os.path.join(_config.datapath(), 'brain_gmt_cortical.gmt')):
 
         # Write brain_gmt_cortical as a gmt file, where each row contains the pathway name and the genes
-        with open(os.path.join(os.environ['DATAPATH'], 'brain_gmt_cortical.gmt'), 'w') as f:
+        with open(os.path.join(_config.datapath(), 'brain_gmt_cortical.gmt'), 'w') as f:
             for pathway, genes in brain_gmt_cortical.items():
                 line = [pathway, ""] + genes
                 f.write('\t'.join(line) + '\n')
 
-        with open(os.path.join(os.environ['DATAPATH'], 'brain_gmt_cortical_wGO.gmt'), 'w') as f:
+        with open(os.path.join(_config.datapath(), 'brain_gmt_cortical_wGO.gmt'), 'w') as f:
             for pathway, genes in brain_gmt_cortical_wGO.items():
                 line = [pathway, ""] + genes
                 f.write('\t'.join(line) + '\n')
@@ -2190,13 +2213,13 @@ def get_brain_gmt():
 
 def run_h_magma_prep(output_dir):
 
-    MAGMAPATH = glob(os.path.join(os.environ['ECLARE_ROOT'], 'magma_v1.10*'))[0]
-    os.makedirs(os.path.join(os.environ['DATAPATH'], 'MDD_H_MAGMA'), exist_ok=True)
+    MAGMAPATH = glob(os.path.join(_config.eclare_root(), 'magma_v1.10*'))[0]
+    os.makedirs(os.path.join(_config.datapath(), 'MDD_H_MAGMA'), exist_ok=True)
 
-    bfile_path = os.path.join(os.environ['DATAPATH'], 'g1000_eur', 'g1000_eur')
-    pval_path = os.path.join(os.environ['DATAPATH'], 'DS_10283_3203', 'PGC_UKB_depression_genome-wide.txt')
-    gene_annot_path = os.path.join(os.environ['DATAPATH'], 'Adult_brain.genes.annot')
-    out_path = os.path.join(os.environ['DATAPATH'], 'MDD_H_MAGMA', 'mdd_h_magma')
+    bfile_path = os.path.join(_config.datapath(), 'g1000_eur', 'g1000_eur')
+    pval_path = os.path.join(_config.datapath(), 'DS_10283_3203', 'PGC_UKB_depression_genome-wide.txt')
+    gene_annot_path = os.path.join(_config.datapath(), 'Adult_brain.genes.annot')
+    out_path = os.path.join(_config.datapath(), 'MDD_H_MAGMA', 'mdd_h_magma')
 
     h_magma_cmd = f"""{MAGMAPATH}/magma \
     --bfile {bfile_path} \
@@ -2213,12 +2236,12 @@ def run_magma(lr_filtered, Z, significant_genes, output_dir, interaction=False, 
     mg = mygene.MyGeneInfo()
 
     ## paths for MAGMA
-    MAGMAPATH = glob(os.path.join(os.environ['ECLARE_ROOT'], 'magma_v1.10*'))[0]
+    MAGMAPATH = glob(os.path.join(_config.eclare_root(), 'magma_v1.10*'))[0]
 
     if fuma_job_id is not None:
-        magma_genes_raw_path = os.path.join(os.environ['DATAPATH'], 'FUMA_public_jobs', f'FUMA_public_job{fuma_job_id}', 'magma.genes.raw')  # https://fuma.ctglab.nl/browse#GwasList
+        magma_genes_raw_path = os.path.join(_config.datapath(), 'FUMA_public_jobs', f'FUMA_public_job{fuma_job_id}', 'magma.genes.raw')  # https://fuma.ctglab.nl/browse#GwasList
     else:
-        magma_genes_raw_path = os.path.join(os.environ['DATAPATH'], 'MDD_H_MAGMA', 'mdd_h_magma.genes.raw')
+        magma_genes_raw_path = os.path.join(_config.datapath(), 'MDD_H_MAGMA', 'mdd_h_magma.genes.raw')
     
     # Create unique output path to avoid race conditions
     import threading
@@ -2229,7 +2252,7 @@ def run_magma(lr_filtered, Z, significant_genes, output_dir, interaction=False, 
     genes_raw_df = pd.read_csv(magma_genes_raw_path, sep='/t', header=None, skiprows=2)
     genes_raw_ids = genes_raw_df[0].apply(lambda x: x.split(' ')[0])
 
-    #genes_out_df = pd.read_csv(os.path.join(os.environ['DATAPATH'], 'FUMA_public_jobs', f'FUMA_public_job{fuma_job_id}', 'magma.genes.out'), sep='\t')
+    #genes_out_df = pd.read_csv(os.path.join(_config.datapath(), 'FUMA_public_jobs', f'FUMA_public_job{fuma_job_id}', 'magma.genes.out'), sep='\t')
     #genes_magma_control = genes_out_df.loc[genes_out_df['ZSTAT'].argsort()][-len(significant_genes):]['GENE'].to_list()
 
     #lr_filtered_top = lr_filtered[lr_filtered.argsort().values][-len(significant_genes):]
@@ -2386,7 +2409,7 @@ def run_gseapy(rank, brain_gmt_cortical):
 
     pre_res = gp.prerank(rnk=ranked_list,
                         gene_sets=brain_gmt_cortical,
-                        outdir=os.path.join(os.environ['OUTPATH'], 'gseapy_results'),
+                        outdir=os.path.join(_config.outpath(), 'gseapy_results'),
                         min_size=2,
                         max_size=len(ranked_list),
                         permutation_num=1000)
@@ -2735,8 +2758,10 @@ def differential_grn_analysis(
         condition, sex, celltype,
         mdd_rna, mdd_atac,
         rna_celltype_key, rna_condition_key, rna_sex_key, rna_subject_key, rna_batch_key, atac_celltype_key, atac_condition_key, atac_sex_key, atac_subject_key, atac_batch_key,
-        eclare_student_model, mean_grn_df, overlapping_subjects, subjects_by_condition_n_sex_df, cutoff=5025, ot_alignment_type='all', subdir=None
+        eclare_student_model, mean_grn_df, overlapping_subjects, subjects_by_condition_n_sex_df, cutoff=5025, ot_alignment_type='all', subdir=None,
+        peak_gene_corr='spearman', sex_match='exact'
         ):
+    """peak_gene_corr and sex_match: corrected defaults; the original (2025) analysis used 'argsort' and 'substring'."""
 
     mdd_rna_aligned = []
     mdd_atac_aligned = []
@@ -2754,14 +2779,14 @@ def differential_grn_analysis(
             rna_indices = pd.DataFrame({
                 'is_celltype': mdd_rna.obs[rna_celltype_key].str.startswith(celltype),
                 'is_condition': mdd_rna.obs[rna_condition_key].str.startswith(condition),
-                'is_sex': mdd_rna.obs[rna_sex_key].str.lower().str.contains(sex.lower()),
+                'is_sex': _match_sex(mdd_rna.obs[rna_sex_key], sex, sex_match),
                 'is_subject': mdd_rna.obs[rna_subject_key] == subject # do not use startswith to avoid multiple subjects
             }).prod(axis=1).astype(bool).values.nonzero()[0]
 
             atac_indices = pd.DataFrame({
                 'is_celltype': mdd_atac.obs[atac_celltype_key].str.startswith(celltype),
                 'is_condition': mdd_atac.obs[atac_condition_key].str.startswith(condition),
-                'is_sex': mdd_atac.obs[atac_sex_key].str.lower().str.contains(sex.lower()),
+                'is_sex': _match_sex(mdd_atac.obs[atac_sex_key], sex, sex_match),
                 'is_subject': mdd_atac.obs[atac_subject_key] == subject # do not use startswith to avoid multiple subjects
             }).prod(axis=1).astype(bool).values.nonzero()[0]
 
@@ -2830,14 +2855,14 @@ def differential_grn_analysis(
         rna_indices = pd.DataFrame({
             'is_celltype': mdd_rna.obs[rna_celltype_key].str.startswith(celltype),
             'is_condition': mdd_rna.obs[rna_condition_key].str.startswith(condition),
-            'is_sex': mdd_rna.obs[rna_sex_key].str.lower().str.contains(sex.lower()),
+            'is_sex': _match_sex(mdd_rna.obs[rna_sex_key], sex, sex_match),
             'is_subject': mdd_rna.obs[rna_subject_key].isin(overlapping_subjects)
         }).prod(axis=1).astype(bool).values.nonzero()[0]
 
         atac_indices = pd.DataFrame({
             'is_celltype': mdd_atac.obs[atac_celltype_key].str.startswith(celltype),
             'is_condition': mdd_atac.obs[atac_condition_key].str.startswith(condition),
-            'is_sex': mdd_atac.obs[atac_sex_key].str.lower().str.contains(sex.lower()),
+            'is_sex': _match_sex(mdd_atac.obs[atac_sex_key], sex, sex_match),
             'is_subject': mdd_atac.obs[atac_subject_key].isin(overlapping_subjects)
         }).prod(axis=1).astype(bool).values.nonzero()[0]
 
@@ -2950,13 +2975,13 @@ def differential_grn_analysis(
 
     ## get tfrp
     scompreg_loglikelihoods, tg_expressions, tfrps, tfrp_predictions, slopes, intercepts, std_errs, intercept_stderrs = \
-        get_scompreg_loglikelihood(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs)
+        get_scompreg_loglikelihood(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs, peak_gene_corr=peak_gene_corr)
 
     ## assign to dicts
     return_tuple = (sex, celltype, condition, mdd_rna_sampled_group_seacells, mdd_atac_sampled_group_seacells, overlapping_target_genes, overlapping_tfs, scompreg_loglikelihoods, std_errs, tg_expressions, tfrps, tfrp_predictions, slopes, intercepts, intercept_stderrs)
     return return_tuple
 
-def compute_LR_grns(sex, celltype, mean_grn_df_filtered_dict, X_rna_dict, X_atac_dict, output_dir=None, peak_gene_corr='argsort'):
+def compute_LR_grns(sex, celltype, mean_grn_df_filtered_dict, X_rna_dict, X_atac_dict, output_dir=None, peak_gene_corr='spearman'):
 
     X_rna_control = torch.from_numpy(X_rna_dict[sex][celltype]['Control'].X.toarray())
     X_atac_control = torch.from_numpy(X_atac_dict[sex][celltype]['Control'].X.toarray())
@@ -3024,7 +3049,9 @@ def compute_LR_grns(sex, celltype, mean_grn_df_filtered_dict, X_rna_dict, X_atac
 
     return mean_grn_df_filtered_pruned
 
-def perform_enrichr_comparison(sex, celltype, lr_filtered, lr_filtered_woDeg, top_lr_filtered_wDeg, bottom_lr_filtered_wDeg, pydeseq2_results_dict, mdd_rna_var_names, significant_genes, pathways, output_dir=os.environ['OUTPATH']):
+def perform_enrichr_comparison(sex, celltype, lr_filtered, lr_filtered_woDeg, top_lr_filtered_wDeg, bottom_lr_filtered_wDeg, pydeseq2_results_dict, mdd_rna_var_names, significant_genes, pathways, output_dir=None):
+    if output_dir is None:  # resolved at call time (a default evaluated at import made the whole module require OUTPATH)
+        output_dir = _config.outpath()
 
     ## Perform EnrichR on different gene sets
     deg_df = pd.DataFrame(index=significant_genes)
@@ -3143,7 +3170,7 @@ def find_hits_overlap(gene_list, enrs, shared_TF_TG_pairs_df):
 def download_mlflow_runs(experiment_name):
     
     # Initialize MLflow client with tracking URI if provided
-    tracking_uri = os.path.join(os.environ['ECLARE_ROOT'], 'mlruns')
+    tracking_uri = os.path.join(_config.eclare_root(), 'mlruns')
     client = MlflowClient(tracking_uri=tracking_uri)
     
     # Get experiment by name
@@ -3182,7 +3209,7 @@ def download_mlflow_runs(experiment_name):
     runs_df = pd.DataFrame(runs_data)
     
     # Save to CSV
-    output_path = os.path.join(os.environ['OUTPATH'], experiment_name, "runs.csv")
+    output_path = os.path.join(_config.outpath(), experiment_name, "runs.csv")
     runs_df.to_csv(output_path, index=False)
     print(f"Saved {len(runs_df)} runs to {output_path}")
     

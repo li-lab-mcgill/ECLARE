@@ -3,7 +3,13 @@ import numpy as np
 from pandas import DataFrame, factorize
 import pandas as pd
 import torch.nn.functional as F
-from ot import solve as ot_solve
+
+
+def ot_solve(*args, **kwargs):
+    """POT's ot.solve, imported on first use (importing POT probes its optional cupy / jax backends, which is slow)."""
+    from ot import solve
+    return solve(*args, **kwargs)
+
 
 def cosine_distance(x, y, norm=True, detach=True):
     x_norm = torch.nn.functional.normalize(x, p=2, dim=1)

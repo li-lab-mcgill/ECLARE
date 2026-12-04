@@ -1,15 +1,30 @@
 import torch
 import torch.nn as nn
-from optuna.distributions import CategoricalDistribution, FloatDistribution
-from coral_pytorch.layers import CoralLayer
+try:  # Optuna is optional (extra 'package'): the hyperparameter tables only need objects carrying the search spaces
+    from optuna.distributions import CategoricalDistribution, FloatDistribution
+except ImportError:
+    class CategoricalDistribution:
+        def __init__(self, choices):
+            self.choices = tuple(choices)
+
+        def __repr__(self):
+            return f'CategoricalDistribution(choices={self.choices})'
+
+    class FloatDistribution:
+        def __init__(self, low, high, log=False, step=None):
+            self.low, self.high, self.log, self.step = low, high, log, step
+
+        def __repr__(self):
+            return f'FloatDistribution(low={self.low}, high={self.high}, log={self.log}, step={self.step})'
 
 import numpy as np
 from copy import deepcopy
 import glob
 
 import os
+from eclare import config as _config
 
-from eclare.data_utils import PrintableLambda
+from eclare._utils import PrintableLambda
 
 class MCDropout(nn.Dropout):
     def forward(self, input):
@@ -158,6 +173,7 @@ class CLIP(nn.Module):
             
 class ORDINAL(CLIP):
     def __init__(self, n_peaks, n_genes, ordinal_classes_df, shared_coral_layer=False, **hparams):
+        from coral_pytorch.layers import CoralLayer  # optional dependency (ordinal models only)
         super().__init__(n_peaks, n_genes, **hparams)
         num_units = hparams.get('num_units', 256)
 
@@ -323,7 +339,7 @@ def load_CLIP_and_ECLARE_model(student_model_path, best_multiclip_idx, device='c
     student_model_args_dict = torch.load(student_model_path, map_location=device)
 
     clip_job_id = student_model_args_dict['args'].clip_job_id
-    model_paths = glob(os.path.join(os.environ['OUTPATH'], f'clip_{clip_job_id}/PFC_Zhu/**/{best_multiclip_idx}/model.pt'))
+    model_paths = glob(os.path.join(_config.outpath(), f'clip_{clip_job_id}/PFC_Zhu/**/{best_multiclip_idx}/model.pt'))
 
     teacher_models = {}
     for model_path in model_paths:  
