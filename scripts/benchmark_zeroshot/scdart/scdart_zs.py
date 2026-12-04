@@ -13,7 +13,7 @@ from io_utils import common_argparser, load_pair, save_latents, write_json, RunR
 
 import numpy as np
 import torch
-import scDART  # installed in scdart_env (identical to scripts/benchmark_diagonal/scDART/scDART/scDART)
+import scDART  # installed in scdart_env from third_party/ (upstream b76bad6 + patches/scdart.patch)
 
 parser = common_argparser('scDART zero-shot runner')
 parser.add_argument('--n_train', type=int, default=10000)

@@ -1,0 +1,879 @@
+
+--- a/config.py
++++ b/config.py
+@@ -2,15 +2,23 @@
+ import os
+ 
+ class Config(object):
+-    def __init__(self):
+-        DB = '10x'
+-        self.use_cuda = True
++    def __init__(self, DB=None):
++
++        if os.environ['machine'] == 'narval':
++            self.datapath = '/home/dmannk/scratch/scJoint_data_tmp/'
++        elif os.environ['machine'] == 'local':
++            self.datapath = '/Users/dmannk/cisformer/CLARE/benchmark_diagonal/scJoint/data'
++        
+         self.threads = 1
+ 
+-        if not self.use_cuda:
+-            self.device = torch.device('cpu')
++        if torch.cuda.is_available():
++            print('CUDA available')
++            self.device   = 'cuda'
++            self.use_cuda = True
+         else:
+-            self.device = torch.device('cuda:0')
++            print('CUDA not available, set default to CPU')
++            self.device   = 'cpu'
++            self.use_cuda = False
+         
+         if DB == '10x':
+             # DB info
+@@ -100,13 +108,56 @@
+             self.center_weight = 1
+             self.with_crossentorpy = True
+             self.seed = 1
+-            self.checkpoint = '' 
++            self.checkpoint = ''
+ 
++        elif DB == "roussos":
++            self.number_of_class = 15
++            self.input_size = 7189
++            self.rna_paths = [os.path.join(self.datapath, 'rna_roussos.npz')]
++            self.rna_labels = [os.path.join(self.datapath, 'rna_roussos_celltypes.txt')]
++            self.atac_paths = [os.path.join(self.datapath, 'atac_roussos.npz')]
++            self.atac_labels = [os.path.join(self.datapath, 'atac_roussos_celltypes.txt')]
++            self.rna_protein_paths = []
++            self.atac_protein_paths = []
+ 
++            # Training config
++            self.batch_size = 256
++            self.lr_stage1 = 0.01
++            self.lr_stage3 = 0.01
++            self.lr_decay_epoch = 20
++            self.epochs_stage1 = 10
++            self.epochs_stage3 = 10
++            self.p = 0.8
++            self.embedding_size = 64
++            self.momentum = 0.9
++            self.center_weight = 1
++            self.with_crossentorpy = True
++            self.seed = 1
++            self.checkpoint = ''
+ 
++        else:
+             
++            ## TBD
++            self.number_of_class = None
++            self.input_size = None
++            self.rna_paths = []
++            self.rna_labels = []
++            self.atac_paths = []
++            self.atac_labels = []
++            self.rna_protein_paths = []
++            self.atac_protein_paths = []
+ 
+-        
+-
+-
+-
++            # Training config
++            self.batch_size = 256
++            self.lr_stage1 = 0.01
++            self.lr_stage3 = 0.01
++            self.lr_decay_epoch = 20
++            self.epochs_stage1 = 10
++            self.epochs_stage3 = 10
++            self.p = 0.8
++            self.embedding_size = 64
++            self.momentum = 0.9
++            self.center_weight = 1
++            self.with_crossentorpy = True
++            self.seed = 1
++            self.checkpoint = ''
+\ No newline at end of file
+
+--- a/main.py
++++ b/main.py
+@@ -7,21 +7,21 @@
+ from util.trainingprocess_stage3 import TrainingProcessStage3
+ from util.knn import KNN
+ 
+-def main():    
++def main(config):    
+     # hardware constraint for speed test
+     torch.set_num_threads(1)
+ 
+     os.environ['OMP_NUM_THREADS'] = '1'
+     
+-    # initialization 
+-    config = Config()    
++    # initialization    
+     torch.manual_seed(config.seed)
+     print('Start time: ', datetime.now().strftime('%H:%M:%S'))
+ 
+     
+     # stage1 training
+     print('Training start [Stage1]')
+-    model_stage1= TrainingProcessStage1(config)    
++    model_stage1 = TrainingProcessStage1(config)
++    index_dict = model_stage1.index_dict
+     for epoch in range(config.epochs_stage1):
+         print('Epoch:', epoch)
+         model_stage1.train(epoch)
+@@ -30,15 +30,17 @@
+     model_stage1.write_embeddings()
+     print('Stage 1 finished: ', datetime.now().strftime('%H:%M:%S'))
+     
++    
++    '''
+     # KNN
+     print('KNN')
+     KNN(config, neighbors = 30, knn_rna_samples=20000)
+     print('KNN finished: ', datetime.now().strftime('%H:%M:%S'))
+     
+-    
+     # stage3 training
+     print('Training start [Stage3]')
+-    model_stage3 = TrainingProcessStage3(config)    
++    model_stage3 = TrainingProcessStage3(config, index_dict)
++
+     for epoch in range(config.epochs_stage3):
+        print('Epoch:', epoch)
+        model_stage3.train(epoch)
+@@ -48,9 +50,13 @@
+     print('Stage 3 finished: ', datetime.now().strftime('%H:%M:%S'))
+     
+     # KNN
+-    print('KNN stage3')
+-    KNN(config, neighbors = 30, knn_rna_samples=20000)
+-    print('KNN finished: ', datetime.now().strftime('%H:%M:%S'))
++    print('Skipping stage 3 KNN') # skip KNN for stage 3 due to cell type labels being from full dataset rather than just training set
++    #print('KNN stage3')
++    #KNN(config, neighbors = 30, knn_rna_samples=20000)
++    #print('KNN finished: ', datetime.now().strftime('%H:%M:%S'))
++    '''
++
++    return model_stage1, index_dict
+     
+ if __name__ == "__main__":
+-    main()
++    index_dict = main()
+
+--- a/process_db.py
++++ b/process_db.py
+@@ -5,16 +5,25 @@
+ import os
+ 
+ def h5_reader(file_name):
+-	h5 = h5py.File(file_name, 'r')
+-	h5_data = h5['matrix/data']
+-	print('H5 dataset shape:', h5_data.shape)
++
++	with h5py.File(file_name, 'r') as f:
++		h5 = f['matrix']
++		h5_data = h5['data'][:]
++		h5_indices = h5['indices'][:]
++		h5_indptr = h5['indptr'][:]
++		h5_shape = h5['shape'][:]
++
++	h5_data_csr = scipy.sparse.csr_matrix((h5_data, h5_indices, h5_indptr), shape=h5_shape)
++	h5_data_csr = h5_data_csr.T
++
++	print('H5 dataset shape:', h5_data_csr.shape)
+ 	
+-	return h5_data
++	return h5_data_csr
+ 	
+ 	
+ def to_sparse_mat(file_name):
+-	h5_data = h5_reader(file_name)
+-	sparse_data = scipy.sparse.csr_matrix(np.array(h5_data).transpose())
++	sparse_data = h5_reader(file_name)
++	#sparse_data = scipy.sparse.csr_matrix(np.array(h5_data).transpose())
+ 	scipy.sparse.save_npz(file_name.replace('h5', 'npz'), sparse_data)
+ 	
+ 	
+
+--- a/util/dataloader_stage1.py
++++ b/util/dataloader_stage1.py
+@@ -8,6 +8,9 @@
+ import csv
+ import scipy.sparse
+ import h5py
++from anndata import AnnData
++from anndata.experimental import AnnLoader
++from sklearn.model_selection import StratifiedShuffleSplit
+ 
+ from config import Config
+ 
+@@ -40,7 +43,17 @@
+         protein_reader = npz_reader(protien_path)
+         
+     return data_reader, labels, protein_reader
+-    
++
++def collate_fn_binarize_with_labels(batch):
++    data = batch.X
++    label = batch.obs['labels']
++    data = (data>0).float()
++    return data, label
++
++def collate_fn_binarize(batch):
++    data = batch.X
++    data = (data>0).float()
++    return data
+ 
+ 
+ class Dataloader(data.Dataset):
+@@ -60,7 +73,7 @@
+             rand_idx = random.randint(0, self.sample_num - 1)
+             sample = np.array(self.data_reader[rand_idx].todense())
+             sample = sample.reshape((1, self.input_size))
+-            in_data = (sample>0).astype(np.float)  # binarize data
++            in_data = (sample>0).astype('float')  # binarize data
+             
+             if self.input_size_protein is not None:
+                 sample_protein = np.array(self.protein_reader[rand_idx].todense())
+@@ -74,7 +87,7 @@
+         else:
+             sample = np.array(self.data_reader[index].todense())
+             sample = sample.reshape((1, self.input_size))
+-            in_data = (sample>0).astype(np.float)  # binarize data
++            in_data = (sample>0).astype('float')  # binarize data
+ 
+             if self.input_size_protein is not None:
+                 sample_protein = np.array(self.protein_reader[index].todense())
+@@ -108,7 +121,7 @@
+             rand_idx = random.randint(0, self.sample_num - 1)
+             sample = np.array(self.data_reader[rand_idx].todense())
+             sample = sample.reshape((1, self.input_size))
+-            in_data = (sample>0).astype(np.float)  # binarize data
++            in_data = (sample>0).astype('float')  # binarize data
+             if self.input_size_protein is not None:
+                 sample_protein = np.array(self.protein_reader[rand_idx].todense())
+                 sample_protein = sample_protein.reshape((1, self.input_size_protein))
+@@ -119,7 +132,7 @@
+         else:
+             sample = np.array(self.data_reader[index].todense())
+             sample = sample.reshape((1, self.input_size))
+-            in_data = (sample>0).astype(np.float)  # binarize data
++            in_data = (sample>0).astype('float')  # binarize data
+             if self.input_size_protein is not None:
+                 sample_protein = np.array(self.protein_reader[index].todense())
+                 sample_protein = sample_protein.reshape((1, self.input_size_protein))
+@@ -150,35 +163,30 @@
+         # load RNA
+         train_rna_loaders = []
+         test_rna_loaders = []
+-        if len(config.rna_paths) == len(config.rna_protein_paths):
+-            for rna_path, label_path, rna_protein_path in zip(config.rna_paths, config.rna_labels, config.rna_protein_paths):
+-                data_reader, labels, protein_reader = read_from_file(rna_path, label_path, rna_protein_path)
+-                
+-                # train loader
+-                trainset = Dataloader(True, data_reader, labels, protein_reader)
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=True, **kwargs)                        
+-                train_rna_loaders.append(trainloader)
+-                
+-                # test loader
+-                trainset = Dataloader(False, data_reader, labels, protein_reader)
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=False, **kwargs)                        
+-                test_rna_loaders.append(trainloader)
+-        else:
+-            for rna_path, label_path in zip(config.rna_paths, config.rna_labels):  
+-                data_reader, labels, _ = read_from_file(rna_path, label_path)
+-                # train loader 
+-                trainset = Dataloader(True, data_reader, labels)
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=True, **kwargs)                        
+-                train_rna_loaders.append(trainloader)
+-                
+-                # test loader 
+-                trainset = Dataloader(False, data_reader, labels)
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=False, **kwargs)                        
+-                test_rna_loaders.append(trainloader)
++
++        for d, (rna_path, label_path) in enumerate(zip(config.rna_paths, config.rna_labels)):  
++            data_reader, labels, _ = read_from_file(rna_path, label_path)
++
++            if config.rna_valid_idx is not None:
++                rna_valid_idx = config.rna_valid_idx[d]
++                rna_train_idx = config.rna_train_idx[d]
++
++            else:
++                train_len = data_reader.shape[0] - config.valid_subsample
++                valid_len =  config.valid_subsample
++                rna_train_idx, rna_valid_idx = next(StratifiedShuffleSplit(n_splits=1, train_size=train_len, test_size=valid_len, random_state=42).split(X=np.empty(data_reader.shape[0]), y=labels))
++
++            # train loader 
++            #trainset = Dataloader(True, data_reader, labels)
++            #trainloader = torch.utils.data.DataLoader(trainset, batch_size= config.batch_size, shuffle=True, **kwargs)                        
++            data_reader_ad_train = AnnData(data_reader[rna_train_idx], obs={'labels': labels[rna_train_idx]})
++            trainloader = AnnLoader(data_reader_ad_train, use_cuda=torch.cuda.is_available(), batch_size=config.batch_size, shuffle=True, collate_fn=collate_fn_binarize_with_labels)
++            train_rna_loaders.append(trainloader)
++            
++            # test loader
++            data_reader_ad_test = AnnData(data_reader[rna_valid_idx], obs={'labels': labels[rna_valid_idx]})
++            testloader = AnnLoader(data_reader_ad_test, use_cuda=torch.cuda.is_available(), batch_size=config.batch_size, shuffle=False, collate_fn=collate_fn_binarize_with_labels)
++            test_rna_loaders.append(testloader)
+                
+         
+                         
+@@ -186,48 +194,48 @@
+         train_atac_loaders = []
+         test_atac_loaders = []
+         self.num_of_atac = 0
+-        if len(config.atac_paths) == len(config.atac_protein_paths):
+-            for atac_path, atac_protein_path in zip(config.atac_paths, config.atac_protein_paths):  
+-                data_reader, _, protein_reader = read_from_file(atac_path, None, atac_protein_path)
+-                # train loader
+-                trainset = DataloaderWithoutLabel(True, data_reader, None, protein_reader)
+-                self.num_of_atac += len(trainset)
+-                
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=True, **kwargs)                        
+-                train_atac_loaders.append(trainloader)
+-                
+-                # test loader
+-                trainset = DataloaderWithoutLabel(False, data_reader, None, protein_reader)
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=False, **kwargs)                        
+-                test_atac_loaders.append(trainloader)
+-        else:
+-            for atac_path in config.atac_paths:   
+-                data_reader, _, _ = read_from_file(atac_path)
+-                # train loader
+-                trainset = DataloaderWithoutLabel(True, data_reader)
+-                self.num_of_atac += len(trainset)
+-                
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=True, **kwargs)                        
+-                train_atac_loaders.append(trainloader)
+-                
+-                # test loader
+-                trainset = DataloaderWithoutLabel(False, data_reader)
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=False, **kwargs)                        
+-                test_atac_loaders.append(trainloader)
++
++        for atac_path, atac_label_path in zip(config.atac_paths, config.atac_labels):   
++            data_reader, atac_labels, _ = read_from_file(atac_path, atac_label_path)
++            # train loader
++            #trainset = DataloaderWithoutLabel(True, data_reader)
++            self.num_of_atac += data_reader.shape[0]
++
++            if config.atac_valid_idx is not None:
++                atac_valid_idx = config.atac_valid_idx[d]
++                atac_train_idx = config.atac_train_idx[d]
++
++            else:
++                train_len = data_reader.shape[0] - config.valid_subsample
++                valid_len = config.valid_subsample
++                atac_train_idx, atac_valid_idx = next(StratifiedShuffleSplit(n_splits=1, train_size=train_len, test_size=valid_len, random_state=42).split(X=np.empty(data_reader.shape[0]), y=atac_labels))
++                
++            #trainloader = torch.utils.data.DataLoader(trainset, batch_size=config.batch_size, shuffle=True, **kwargs)                        
++            data_reader_ad_train = AnnData(data_reader[atac_train_idx])
++            trainloader = AnnLoader(data_reader_ad_train, use_cuda=torch.cuda.is_available(), batch_size=config.batch_size, shuffle=True, collate_fn=collate_fn_binarize)
++            train_atac_loaders.append(trainloader)
++            
++            # test loader - for stage 1, use train data as test data
++            data_reader_ad_test = AnnData(data_reader[atac_valid_idx])
++            testloader = AnnLoader(data_reader_ad_test, use_cuda=torch.cuda.is_available(), batch_size=config.batch_size, shuffle=False, collate_fn=collate_fn_binarize)
++            test_atac_loaders.append(testloader)
+                                             
+   
+         self.train_rna_loaders = train_rna_loaders
+         self.test_rna_loaders = test_rna_loaders
+         self.train_atac_loaders = train_atac_loaders
+         self.test_atac_loaders = test_atac_loaders
++
++        self.index_dict = {
++            'rna_train': rna_train_idx,
++            'rna_valid': rna_valid_idx,
++            'atac_train': atac_train_idx,
++            'atac_valid': atac_valid_idx
++        }
+                     
+         
+     def getloader(self):
+-        return self.train_rna_loaders, self.test_rna_loaders, self.train_atac_loaders, self.test_atac_loaders, int(self.num_of_atac/self.config.batch_size)
++        return self.train_rna_loaders, self.test_rna_loaders, self.train_atac_loaders, self.test_atac_loaders, len(self.train_atac_loaders[0]), self.index_dict
+ 
+ 
+ if __name__ == "__main__":
+
+--- a/util/dataloader_stage3.py
++++ b/util/dataloader_stage3.py
+@@ -12,6 +12,10 @@
+ from config import Config
+ from util.h5_reader import H5_Reader
+ 
++from anndata import AnnData
++from anndata.experimental import AnnLoader
++from sklearn.model_selection import StratifiedShuffleSplit
++
+ random.seed(1)
+ 
+ def load_labels(label_file):  # please run parsing_label.py first to get the numerical label file (.txt)
+@@ -41,7 +45,17 @@
+         protein_reader = npz_reader(protien_path)
+         
+     return data_reader, labels, protein_reader
+-    
++
++def collate_fn_binarize_with_labels(batch):
++    data = batch.X
++    label = batch.obs['labels']
++    data = (data>0).float()
++    return data, label
++
++def collate_fn_binarize(batch):
++    data = batch.X
++    data = (data>0).float()
++    return data
+ 
+ 
+ class Dataloader(data.Dataset):
+@@ -61,7 +75,7 @@
+             rand_idx = random.randint(0, self.sample_num - 1)
+             sample = np.array(self.data_reader[rand_idx].todense())
+             sample = sample.reshape((1, self.input_size))
+-            in_data = (sample>0).astype(np.float)  # binarize data
++            in_data = (sample>0).astype('float')  # binarize data
+             
+             if self.input_size_protein is not None:
+                 sample_protein = np.array(self.protein_reader[rand_idx].todense())
+@@ -109,7 +123,7 @@
+             rand_idx = random.randint(0, self.sample_num - 1)
+             sample = np.array(self.data_reader[rand_idx].todense())
+             sample = sample.reshape((1, self.input_size))
+-            in_data = (sample>0).astype(np.float)  # binarize data
++            in_data = (sample>0).astype('float')  # binarize data
+             if self.input_size_protein is not None:
+                 sample_protein = np.array(self.protein_reader[rand_idx].todense())
+                 sample_protein = sample_protein.reshape((1, self.input_size_protein))
+@@ -120,7 +134,7 @@
+         else:
+             sample = np.array(self.data_reader[index].todense())
+             sample = sample.reshape((1, self.input_size))
+-            in_data = (sample>0).astype(np.float)  # binarize data
++            in_data = (sample>0).astype('float')  # binarize data
+             if self.input_size_protein is not None:
+                 sample_protein = np.array(self.protein_reader[index].todense())
+                 sample_protein = sample_protein.reshape((1, self.input_size_protein))
+@@ -134,7 +148,7 @@
+ 
+ 
+ class PrepareDataloader():
+-    def __init__(self, config):
++    def __init__(self, config, idx_dict):
+         self.config = config
+         # hardware constraint
+         # hardware constraint
+@@ -144,79 +158,63 @@
+         print('num_workers:', num_workers)
+         kwargs = {'num_workers': num_workers, 'pin_memory': False} # 0: one thread, 1: two threads ...
+         
++        self.rna_train_idx = idx_dict['rna_train']
++        self.rna_valid_idx = idx_dict['rna_valid']
++        self.atac_train_idx = idx_dict['atac_train']
++        self.atac_valid_idx = idx_dict['atac_valid']
+         
+         # load RNA
+         train_rna_loaders = []
+         test_rna_loaders = []
+-        if len(config.rna_paths) == len(config.rna_protein_paths):
+-            for rna_path, label_path, rna_protein_path in zip(config.rna_paths, config.rna_labels, config.rna_protein_paths):
+-                data_reader, labels, protein_reader = read_from_file(rna_path, label_path, rna_protein_path)                
+-                # train loader
+-                trainset = Dataloader(True, data_reader, labels, protein_reader)
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=True, **kwargs)                        
+-                train_rna_loaders.append(trainloader)
+-                
+-                # test loader
+-                trainset = Dataloader(False, data_reader, labels, protein_reader)
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=False, **kwargs)                        
+-                test_rna_loaders.append(trainloader)
+-        else:
+-            for rna_path, label_path in zip(config.rna_paths, config.rna_labels):  
+-                data_reader, labels, _ = read_from_file(rna_path, label_path)
+-                # train loader 
+-                trainset = Dataloader(True, data_reader, labels)
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=True, **kwargs)                        
+-                train_rna_loaders.append(trainloader)
+-                
+-                # test loader 
+-                trainset = Dataloader(False, data_reader, labels)
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=False, **kwargs)                        
+-                test_rna_loaders.append(trainloader)
++
++        for rna_path, label_path in zip(config.rna_paths, config.rna_labels):  
++            data_reader, labels, _ = read_from_file(rna_path, label_path)
++
++            rna_train_idx = self.rna_train_idx
++            rna_valid_idx = self.rna_valid_idx
++
++            # train loader 
++            #trainset = Dataloader(True, data_reader, labels)
++            #trainloader = torch.utils.data.DataLoader(trainset, batch_size= config.batch_size, shuffle=True, **kwargs)                        
++            data_reader_ad_train = AnnData(data_reader[rna_train_idx], obs={'labels': labels[rna_train_idx]})
++            trainloader = AnnLoader(data_reader_ad_train, use_cuda=torch.cuda.is_available(), batch_size=config.batch_size, shuffle=False, collate_fn=collate_fn_binarize_with_labels)
++            train_rna_loaders.append(trainloader)
++            
++            # test loader 
++            #trainset = Dataloader(False, data_reader, labels)
++            #trainloader = torch.utils.data.DataLoader(trainset, batch_size=config.batch_size, shuffle=False, **kwargs)                        
++            data_reader_ad_test = AnnData(data_reader[rna_valid_idx])
++            testloader = AnnLoader(data_reader_ad_test, use_cuda=torch.cuda.is_available(), batch_size=config.batch_size, shuffle=False, collate_fn=collate_fn_binarize)
++            test_rna_loaders.append(testloader)
+                 
+                 
+         # load ATAC
+         train_atac_loaders = []
+         test_atac_loaders = []
+         self.num_of_atac = 0
+-        if len(config.atac_paths) == len(config.atac_protein_paths):
+-            for i, (atac_path, atac_protein_path) in enumerate(zip(config.atac_paths, config.atac_protein_paths)): 
+-                pseudo_label_path = './output/' + os.path.basename(config.atac_paths[i]).split('.')[0] + '_knn_predictions.txt'
+-                data_reader, labels, protein_reader = read_from_file(atac_path, pseudo_label_path, atac_protein_path)
+-                # train loader                
+-                trainset = Dataloader(True, data_reader, labels, protein_reader)
+-                self.num_of_atac += len(trainset)
+-                
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=True, **kwargs)                        
+-                train_atac_loaders.append(trainloader)
+-                
+-                # test loader
+-                trainset = Dataloader(False, data_reader, labels, protein_reader)
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=False, **kwargs)                        
+-                test_atac_loaders.append(trainloader)
+-                
+-        else:
+-            for i, atac_path in enumerate(config.atac_paths):  
+-                pseudo_label_path = './output/' + os.path.basename(config.atac_paths[i]).split('.')[0] + '_knn_predictions.txt'
+-                data_reader, labels, _ = read_from_file(atac_path, pseudo_label_path)
+-                # train loader                
+-                trainset = Dataloader(True, data_reader, labels)
+-                self.num_of_atac += len(trainset)
+-                
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=True, **kwargs)                        
+-                train_atac_loaders.append(trainloader)
+-                
+-                # test loader
+-                trainset = Dataloader(False, data_reader, labels)
+-                trainloader = torch.utils.data.DataLoader(trainset, batch_size=
+-                                config.batch_size, shuffle=False, **kwargs)                        
+-                test_atac_loaders.append(trainloader)
++
++        for i, atac_path in enumerate(config.atac_paths):  
++            pseudo_label_path = os.environ['outdir'] + os.path.basename(config.atac_paths[i]).split('.')[0] + '_knn_predictions.txt'
++            data_reader, labels, _ = read_from_file(atac_path, pseudo_label_path) # labels for trainset only from training stage 1
++
++            # train loader
++            #trainset = DataloaderWithoutLabel(True, data_reader)
++            self.num_of_atac += data_reader.shape[0]
++
++            atac_train_idx = self.atac_train_idx
++            atac_valid_idx = self.atac_valid_idx
++            
++            #trainloader = torch.utils.data.DataLoader(trainset, batch_size=config.batch_size, shuffle=True, **kwargs)                        
++            data_reader_ad_train = AnnData(data_reader[atac_train_idx], obs={'labels': labels})
++            trainloader = AnnLoader(data_reader_ad_train, use_cuda=torch.cuda.is_available(), batch_size=config.batch_size, shuffle=False, collate_fn=collate_fn_binarize_with_labels)
++            train_atac_loaders.append(trainloader)
++            
++            # test loader
++            #testset = DataloaderWithoutLabel(False, data_reader)
++            #trainloader = torch.utils.data.DataLoader(trainset, batch_size=config.batch_size, shuffle=False, **kwargs)                        
++            data_reader_ad_test = AnnData(data_reader[atac_valid_idx])
++            testloader = AnnLoader(data_reader_ad_test, use_cuda=torch.cuda.is_available(), batch_size=config.batch_size, shuffle=False, collate_fn=collate_fn_binarize)
++            test_atac_loaders.append(testloader)
+                                            
+   
+         self.train_rna_loaders = train_rna_loaders
+@@ -226,7 +224,7 @@
+                     
+         
+     def getloader(self):
+-        return self.train_rna_loaders, self.test_rna_loaders, self.train_atac_loaders, self.test_atac_loaders, int(self.num_of_atac/self.config.batch_size)
++        return self.train_rna_loaders, self.test_rna_loaders, self.train_atac_loaders, self.test_atac_loaders, len(self.train_atac_loaders[0])
+ 
+ 
+ if __name__ == "__main__":
+
+--- a/util/knn.py
++++ b/util/knn.py
+@@ -49,13 +49,13 @@
+     # read rna embeddings and predictions    
+     print('[KNN] Read RNA data')
+     db_name = os.path.basename(config.rna_paths[0]).split('.')[0]
+-    rna_embeddings = np.loadtxt('./output/' + db_name + '_embeddings.txt')
+-    rna_predictions = np.loadtxt('./output/' + db_name + '_predictions.txt')
++    rna_embeddings = np.loadtxt(os.environ['outdir'] + db_name + '_embeddings.txt')
++    rna_predictions = np.loadtxt(os.environ['outdir'] + db_name + '_predictions.txt')
+     rna_labels = np.loadtxt(config.rna_labels[0])    
+     for i in range(1, len(config.rna_paths)):
+         db_name = os.path.basename(config.rna_paths[i]).split('.')[0]
+-        rna_embeddings = np.concatenate((rna_embeddings, np.loadtxt('./output/' + db_name + '_embeddings.txt')), 0)
+-        rna_predictions = np.concatenate((rna_predictions, np.loadtxt('./output/' + db_name + '_predictions.txt')), 0)
++        rna_embeddings = np.concatenate((rna_embeddings, np.loadtxt(os.environ['outdir'] + db_name + '_embeddings.txt')), 0)
++        rna_predictions = np.concatenate((rna_predictions, np.loadtxt(os.environ['outdir'] + db_name + '_predictions.txt')), 0)
+         rna_labels = np.concatenate((rna_labels, np.loadtxt(config.rna_labels[i])), 0)
+ 
+         
+@@ -89,14 +89,14 @@
+     db_names = []
+     db_sizes = []
+     db_name = os.path.basename(config.atac_paths[0]).split('.')[0]    
+-    atac_embeddings = np.loadtxt('./output/' + db_name + '_embeddings.txt')
+-    atac_predictions = np.loadtxt('./output/' + db_name + '_predictions.txt')
++    atac_embeddings = np.loadtxt(os.environ['outdir'] + db_name + '_embeddings.txt')
++    atac_predictions = np.loadtxt(os.environ['outdir'] + db_name + '_predictions.txt')
+     db_names.append(db_name)
+     db_sizes.append(atac_embeddings.shape[0])
+     for i in range(1, len(config.atac_paths)):
+         db_name = os.path.basename(config.atac_paths[i]).split('.')[0]        
+-        em = np.loadtxt('./output/' + db_name + '_embeddings.txt')
+-        pred = np.loadtxt('./output/' + db_name + '_predictions.txt')
++        em = np.loadtxt(os.environ['outdir'] + db_name + '_embeddings.txt')
++        pred = np.loadtxt(os.environ['outdir'] + db_name + '_predictions.txt')
+         atac_embeddings = np.concatenate((atac_embeddings, em), 0)
+         atac_predictions = np.concatenate((atac_predictions, pred), 0)        
+         db_names.append(db_name)
+@@ -118,8 +118,8 @@
+ 
+     cnt = 0
+     for i, db_name in enumerate(db_names):        
+-        np.savetxt('./output/' + db_name + '_knn_predictions.txt', atac_predict[cnt:cnt+db_sizes[i]])
+-        np.savetxt('./output/' + db_name + '_knn_probs.txt', conf_scores[cnt:cnt+db_sizes[i]])
++        np.savetxt(os.environ['outdir'] + db_name + '_knn_predictions.txt', atac_predict[cnt:cnt+db_sizes[i]])
++        np.savetxt(os.environ['outdir'] + db_name + '_knn_probs.txt', conf_scores[cnt:cnt+db_sizes[i]])
+         cnt += db_sizes[i]
+     
+     # test
+
+--- a/util/trainingprocess_stage1.py
++++ b/util/trainingprocess_stage1.py
+@@ -31,7 +31,7 @@
+     def __init__(self, config):
+         self.config = config
+         # load data
+-        self.train_rna_loaders, self.test_rna_loaders, self.train_atac_loaders, self.test_atac_loaders, self.training_iters = PrepareDataloader(config).getloader()
++        self.train_rna_loaders, self.test_rna_loaders, self.train_atac_loaders, self.test_atac_loaders, self.training_iters, self.index_dict = PrepareDataloader(config).getloader()
+         self.training_iteration = 0
+         for atac_loader in self.train_atac_loaders:
+             self.training_iteration += len(atac_loader)
+@@ -97,7 +97,7 @@
+             rna_cell_predictions = []
+             rna_labels = []
+             for iter_rna_loader in iter_rna_loaders:
+-                rna_data, rna_label = next(iter_rna_loader)    
++                rna_data, rna_label = next(iter_rna_loader)
+                 # prepare data
+                 rna_data, rna_label = prepare_input([rna_data, rna_label], self.config)
+                 # model forward
+@@ -111,7 +111,7 @@
+             atac_embeddings = []
+             atac_cell_predictions = []
+             for iter_atac_loader in iter_atac_loaders:
+-                atac_data = next(iter_atac_loader)    
++                atac_data = next(iter_atac_loader)
+                 # prepare data
+                 atac_data = prepare_input([atac_data], self.config)[0]
+                 # model forward
+@@ -167,15 +167,16 @@
+     def write_embeddings(self):
+         self.model_encoder.eval()
+         self.model_cell.eval()
+-        if not os.path.exists("output/"):
+-            os.makedirs("output/")
++        if not os.path.exists(os.environ['outdir']):
++            os.makedirs(os.environ['outdir'])
+         
+         # rna db
+         for i, rna_loader in enumerate(self.test_rna_loaders):
+             db_name = os.path.basename(self.config.rna_paths[i]).split('.')[0]
+-            fp_em = open('./output/' + db_name + '_embeddings.txt', 'w')
+-            fp_pre = open('./output/' + db_name + '_predictions.txt', 'w')
+-            for batch_idx, (rna_data, rna_label) in enumerate(rna_loader):    
++            fp_em = open(os.environ['outdir'] + db_name + '_embeddings.txt', 'w')
++            fp_pre = open(os.environ['outdir'] + db_name + '_predictions.txt', 'w')
++            for batch_idx, (rna_data, rna_label) in enumerate(rna_loader):
++
+                 # prepare data
+                 rna_data, rna_label = prepare_input([rna_data, rna_label], self.config)
+                     
+@@ -207,7 +208,7 @@
+                     fp_pre.write('\n')
+                 
+                 progress_bar(batch_idx, len(rna_loader),
+-                         'write embeddings and predictions for db:' + db_name)                    
++                         'write embeddings and predictions for db:' + db_name)
+             fp_em.close()
+             fp_pre.close()
+         
+@@ -215,9 +216,9 @@
+         # atac db
+         for i, atac_loader in enumerate(self.test_atac_loaders):
+             db_name = os.path.basename(self.config.atac_paths[i]).split('.')[0]
+-            fp_em = open('./output/' + db_name + '_embeddings.txt', 'w')
+-            fp_pre = open('./output/' + db_name + '_predictions.txt', 'w')
+-            for batch_idx, (atac_data) in enumerate(atac_loader):    
++            fp_em = open(os.environ['outdir'] + db_name + '_embeddings.txt', 'w')
++            fp_pre = open(os.environ['outdir'] + db_name + '_predictions.txt', 'w')
++            for batch_idx, (atac_data) in enumerate(atac_loader):
+                 # prepare data
+                 atac_data = prepare_input([atac_data], self.config)[0]
+                 
+
+--- a/util/trainingprocess_stage3.py
++++ b/util/trainingprocess_stage3.py
+@@ -28,10 +28,10 @@
+ 
+ 
+ class TrainingProcessStage3():
+-    def __init__(self, config):
++    def __init__(self, config, idx_dict):
+         self.config = config
+         # load data
+-        self.train_rna_loaders, self.test_rna_loaders, self.train_atac_loaders, self.test_atac_loaders, self.training_iters = PrepareDataloader(config).getloader()
++        self.train_rna_loaders, self.test_rna_loaders, self.train_atac_loaders, self.test_atac_loaders, self.training_iters = PrepareDataloader(config, idx_dict).getloader()
+         self.training_iteration = 0
+         for atac_loader in self.train_atac_loaders:
+             self.training_iteration += len(atac_loader)
+@@ -188,15 +188,16 @@
+     def write_embeddings(self):
+         self.model_encoder.eval()
+         self.model_cell.eval()
+-        if not os.path.exists("output/"):
+-            os.makedirs("output/")
++        if not os.path.exists(os.environ['outdir']):
++            os.makedirs(os.environ['outdir'])
+         
+         # rna db
+         for i, rna_loader in enumerate(self.test_rna_loaders):
+             db_name = os.path.basename(self.config.rna_paths[i]).split('.')[0]
+-            fp_em = open('./output/' + db_name + '_embeddings.txt', 'w')
+-            for batch_idx, (rna_data, rna_label) in enumerate(rna_loader):    
++            fp_em = open(os.environ['outdir'] + db_name + '_embeddings.txt', 'w')
++            for batch_idx, rna_data in enumerate(rna_loader):    
+                 # prepare data
++                rna_label = torch.empty(0)
+                 rna_data, rna_label = prepare_input([rna_data, rna_label], self.config)
+                     
+                 # model forward
+@@ -227,10 +228,11 @@
+         # atac db
+         for i, atac_loader in enumerate(self.test_atac_loaders):
+             db_name = os.path.basename(self.config.atac_paths[i]).split('.')[0]
+-            fp_em = open('./output/' + db_name + '_embeddings.txt', 'w')
+-            fp_pre = open('./output/' + db_name + '_predictions.txt', 'w')
+-            for batch_idx, (atac_data, atac_label) in enumerate(atac_loader):    
++            fp_em = open(os.environ['outdir'] + db_name + '_embeddings.txt', 'w')
++            fp_pre = open(os.environ['outdir'] + db_name + '_predictions.txt', 'w')
++            for batch_idx, atac_data in enumerate(atac_loader):    
+                 # prepare data
++                atac_label = torch.empty(0)
+                 atac_data, atac_label = prepare_input([atac_data, atac_label], self.config)
+                 
+                 # model forward
+
+--- a/util/utils.py
++++ b/util/utils.py
+@@ -7,18 +7,17 @@
+ last_time = time.time()
+ begin_time = last_time
+ def progress_bar(current, total, msg=None):
+-    """Progress Bar for display
+-    """
++    """Progress Bar for display."""
+     def _format_time(seconds):
+-        days = int(seconds / 3600/24)
+-        seconds = seconds - days*3600*24
++        days = int(seconds / 3600 / 24)
++        seconds = seconds - days * 3600 * 24
+         hours = int(seconds / 3600)
+-        seconds = seconds - hours*3600
++        seconds = seconds - hours * 3600
+         minutes = int(seconds / 60)
+-        seconds = seconds - minutes*60
++        seconds = seconds - minutes * 60
+         secondsf = int(seconds)
+         seconds = seconds - secondsf
+-        millis = int(seconds*1000)
++        millis = int(seconds * 1000)
+ 
+         f = ''
+         i = 1
+@@ -41,22 +40,31 @@
+             f = '0ms'
+         return f
+ 
+-    _, term_width = os.popen('stty size', 'r').read().split()
++    # Fallback for terminal width
++    try:
++        term_size = os.popen('stty size 2>/dev/null', 'r').read().split()
++        if len(term_size) == 2:
++            _, term_width = term_size
++            term_width = int(term_width)  # Convert to integer
++        else:
++            raise ValueError("Invalid output from 'stty size'")
++    except (ValueError, OSError):
++        term_width = 80  # Default width
++    
+     term_width = int(term_width)
+-    TOTAL_BAR_LENGTH = 30.
++    TOTAL_BAR_LENGTH = 30.0
+     global last_time, begin_time
+     if current == 0:
+-        begin_time = time.time()    # Reset for new bar.
++        begin_time = time.time()  # Reset for new bar.
++        last_time = begin_time
+ 
+-    cur_len = int(TOTAL_BAR_LENGTH*current/total)
++    cur_len = int(TOTAL_BAR_LENGTH * current / total)
+     rest_len = int(TOTAL_BAR_LENGTH - cur_len) - 1
+ 
+     sys.stdout.write(' [')
+-    for i in range(cur_len):
+-        sys.stdout.write('=')
++    sys.stdout.write('=' * cur_len)
+     sys.stdout.write('>')
+-    for i in range(rest_len):
+-        sys.stdout.write('.')
++    sys.stdout.write('.' * rest_len)
+     sys.stdout.write(']')
+ 
+     cur_time = time.time()
+@@ -72,15 +80,14 @@
+ 
+     msg = ''.join(L)
+     sys.stdout.write(msg)
+-    for i in range(term_width-int(TOTAL_BAR_LENGTH)-len(msg)-3):
+-        sys.stdout.write(' ')
++    spaces = term_width - int(TOTAL_BAR_LENGTH) - len(msg) - 3
++    sys.stdout.write(' ' * max(spaces, 0))
+ 
+     # Go back to the center of the bar.
+-    for i in range(term_width-int(TOTAL_BAR_LENGTH/2)):
+-        sys.stdout.write('\b')
+-    sys.stdout.write(' %d/%d ' % (current+1, total))
++    sys.stdout.write('\b' * (term_width - int(TOTAL_BAR_LENGTH / 2)))
++    sys.stdout.write(' %d/%d ' % (current + 1, total))
+ 
+-    if current < total-1:
++    if current < total - 1:
+         sys.stdout.write('\r')
+     else:
+         sys.stdout.write('\n')

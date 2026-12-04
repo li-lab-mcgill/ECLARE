@@ -1,0 +1,66 @@
+
+--- a/scDART/diffusion_dist.py
++++ b/scDART/diffusion_dist.py
+@@ -7,6 +7,10 @@
+ import torch
+ from sklearn.metrics import pairwise_distances
+ 
++import phate
++import torch
++import os
++
+ warnings.filterwarnings('ignore')
+ 
+ # def _pairwise_distances(x, y = None):
+@@ -156,17 +160,36 @@
+     print("running time(sec):", end-start)
+     return dist
+ 
++def phate_similarity_2(T, t):
++
++    from sklearn.metrics import pairwise_distances
++
++    T_t = torch.linalg.matrix_power(T, t)
++    U_t = - torch.log(T_t + 1e-7)
++
++    # calculate pairwise feature vector distance
++    dist = torch.cdist(U_t, U_t)
++    return dist
++
+ 
+ def diffu_distance(data, n_neigh = 5, ts = [30,40,50,60], use_potential = False, dr = "lsi", n_components = 100, method = "exact", n_anchor = None, **kwargs):
++
+     diffu = np.zeros((data.shape[0], data.shape[0]))
++    '''
+     if dr == "lsi":
+         data = lsi_ATAC(data, k = n_components, use_first = False)
+     elif dr == "pca":
+         data = PCA(n_components = n_components).fit_transform(data)
++    '''
+ 
+     for t in ts:
+-        diffu_t = phate_similarity(data, n_neigh = n_neigh, t = t, use_potential = use_potential, method = method, n_pca = None, num_anchor = n_anchor, **kwargs)
+-        diffu_t = diffu_t/np.linalg.norm(diffu_t)
++        phate_operator = phate.PHATE(knn=5, decay=20, t=t, gamma=1, n_pca=30, n_landmark=None)
++        T = phate_operator.fit(data).diff_op
++        T = torch.tensor(T, dtype=torch.float32, device=os.environ['device'])
++
++        diffu_t = phate_similarity_2(T, t)
++        diffu_t = diffu_t/torch.linalg.norm(diffu_t)
++        diffu_t = diffu_t.cpu().numpy()
+         diffu += diffu_t
+     # average
+     diffu = diffu/len(ts)
+
+--- a/scDART/scDART.py
++++ b/scDART/scDART.py
+@@ -157,7 +157,8 @@
+ 
+         dist_atac = diff.diffu_distance(self.atac_dataset.counts.numpy(), ts = self.ts,
+                                         use_potential = self.use_potential, dr = "lsi", n_components = 30)
+-        
++
++
+         dist_rna = dist_rna/np.linalg.norm(dist_rna)
+         dist_atac = dist_atac/np.linalg.norm(dist_atac)
+         dist_rna = torch.FloatTensor(dist_rna).to(self.device)

@@ -2,7 +2,7 @@ ECLARE_root = '/home/mcb/users/dmannk/scMultiCLIP/ECLARE/'
 
 import sys
 import os
-sys.path.insert(0, os.path.join(ECLARE_root, 'scripts', 'benchmark_diagonal', 'scJoint', 'scJoint'))
+sys.path.insert(0, os.path.join(os.environ.get('ECLARE_THIRD_PARTY', os.path.join(ECLARE_root, 'scripts', 'benchmark_zeroshot', 'third_party', 'src')), 'scJoint'))  # install_third_party.sh
 from config import Config
 import main  # import from scJoint
 

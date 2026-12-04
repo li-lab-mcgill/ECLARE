@@ -1,7 +1,7 @@
 """
 Native-protocol runner: scJoint stage 1 (Lin et al., Nat Biotechnol 2022), scjoint_env. LABEL-SUPERVISED: as intended by scJoint, the
 target RNA training nuclei carry their cell-type labels (no other method uses labels of the target).
-Uses the model and losses of the scJoint code vendored in scripts/benchmark_diagonal/scJoint/scJoint (Net_encoder, Net_cell, CellLoss,
+Uses the model and losses of the scJoint code fetched by third_party/install_third_party.sh (upstream + patch) (Net_encoder, Net_cell, CellLoss,
 EncodingLoss, L1regularization) and its stage-1 training loop and default settings for 10x data (batch 256, SGD lr 0.01 / momentum 0.9,
 lr decay every 20 epochs, 20 epochs, p = 0.8, 64-dim embedding, seed 1), with binarized inputs as in scJoint.
 Trained on the target's own nuclei (pairing hidden): labelled target RNA and unlabelled target ATAC gene activity (GRCh38 gene body +
@@ -11,7 +11,7 @@ import os
 import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-SCJOINT_DIR = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'benchmark_diagonal', 'scJoint', 'scJoint')
+SCJOINT_DIR = os.path.join(os.environ.get('ECLARE_THIRD_PARTY', os.path.join(os.path.dirname(HERE), 'third_party', 'src')), 'scJoint')  # third_party/install_third_party.sh
 sys.path.insert(0, SCJOINT_DIR)
 from io_utils import native_argparser, load_native, save_native, write_json, RunRecorder, gene_coords, gene_peak_mask, gene_activity
 
