@@ -1,0 +1,46 @@
+id	items	workdir	command	outputs
+fig2_summary_zeroshot	Fig. 2A, S1 (inputs)	scripts/benchmark_zeroshot	$PY summarize_benchmark.py --id 06084010	zeroshot_benchmark_06084010/metrics_long.csv;zeroshot_benchmark_06084010/summary.md
+fig2_summary_native	Fig. 2B, 2C, S2 (inputs)	scripts/benchmark_zeroshot	$PY summarize_native.py --id 08111004 --zeroshot_id 06084010	native_benchmark_08111004/metrics_long.csv;native_benchmark_08111004/summary.md
+fig2a	Fig. 2A, S1	scripts/benchmark_zeroshot	$PY plot_zeroshot_benchmark.py --id 06084010	zeroshot_benchmark_06084010/figures/fig2a_candidate.pdf;zeroshot_benchmark_06084010/figures/si_transfer_gap.pdf
+fig2bc	Fig. 2B, 2C, S2	scripts/benchmark_zeroshot	$PY plot_native_benchmark.py --id 08111004 --eclare eclare_p0l --kdclip kdclip_p0 --tag _nodropout_loso	native_benchmark_08111004/figures/native_paired_nodropout_loso.pdf;native_benchmark_08111004/figures/native_mdd_nodropout_loso.pdf;native_benchmark_08111004/figures/native_vs_zeroshot_nodropout_loso.pdf
+si_variants_lambda	S3, S5	scripts/benchmark_zeroshot/students	$PY plot_model_variants.py	student_regime/figures/model_variants_nosubmitted.pdf;student_regime/figures/lambda_curves.pdf
+si_teachers	S4, Table S4 (A values)	scripts/benchmark_zeroshot/students	$PY plot_teachers.py --weights loso	student_regime/figures/teachers_si_loso.pdf
+si_celltype_withheld	S6	scripts/benchmark_zeroshot/students	$PY supfig_celltype_withheld.py	student_regime/figures/supfig_celltype_withheld.pdf
+si_bad_teacher	S7	scripts/downstream	$PY supfig_bad_teacher.py	student_regime/figures/supfig_bad_teacher.pdf
+si_batch	S8, S9	scripts/benchmark_zeroshot/batch	$PY plot_batch.py	batch_benchmark/figures/batch_metrics.pdf;batch_benchmark/figures/synthetic_dose_response.pdf
+tab_variant_selection	Table S7	scripts/benchmark_zeroshot/students	$PY variant_selection_table.py	
+tab_variability_spread	Table S4 (B)	scripts/benchmark_zeroshot	$PY plot_fig2b.py --id 08111004 --eclare eclare_p0l --kdclip kdclip_p0 --tag nodropout_loso	
+tab_labelfree_selection	Table S6	scripts/downstream	$PY hpo_selection.py --method eclare	
+fig3a_umap	Fig. 3A (coordinates)	scripts/downstream	$PY fig3a_harness_umap.py --latents $OUTPATH/downstream/harness_students/P0lB/MDD/0/latents_target_eval.npz --job harness_P0lA_ep4_s0_ctbal --balance_ct	downstream/mdd_grn/fig3a/umap_harness_P0lA_ep4_s0_ctbal.csv.gz
+fig3a	Fig. 3A	scripts/downstream	$PY fig3a_panel.py --job harness_P0lA_ep4_s0_ctbal --s 5 --alpha 0.85 --suffix _s5	downstream/mdd_grn/fig3a/fig3a_harness_P0lA_ep4_s0_ctbal_2panel_s5.pdf
+fig3_runs_eval	Fig. 3B-3D (run-level evidence, consensus)	scripts/downstream	$PY fig3bcd_runs_eval.py --sets h4 h4x h4s h4c random old8 fixed	downstream/mdd_enrichment/runs_eval/enrich_long.csv;downstream/mdd_enrichment/runs_eval/fig3c_long.csv;downstream/mdd_enrichment/runs_eval/modules_long.csv
+fig3_runs_summary	Fig. 3B-3D (numbers)	scripts/downstream	$PY fig3bcd_runs_summary.py	downstream/mdd_enrichment/runs_eval/summary.md
+fig3b	Fig. 3B	scripts/downstream	$PY fig3b_panel.py --arm consh4c	downstream/mdd_enrichment/fig3b_expressed_bg_consh4c.pdf
+fig3c	Fig. 3C	scripts/downstream	$PY fig3c_panel.py --arm consh4c	downstream/mdd_enrichment/fig3c_expressed_bg_consh4c.pdf
+fig3d	Fig. 3D	scripts/downstream	$PY fig3d_from_runs.py --run H4B0pub@x --family all && for e in png pdf csv; do cp $OUTPATH/downstream/mdd_modules/fig3d_runs_H4B0pub_x_all.$e $OUTPATH/downstream/mdd_modules/fig3d_corrected.$e; done	downstream/mdd_modules/fig3d_corrected.pdf;downstream/mdd_modules/fig3d_corrected.csv
+si_modules	S12	scripts/downstream	$PY fig3d_from_runs.py --run H4B0pub@x --family all --si && for e in png pdf csv; do cp $OUTPATH/downstream/mdd_modules/fig3d_runs_H4B0pub_x_all_si.$e $OUTPATH/downstream/mdd_modules/supfig_modules_corrected.$e; done	downstream/mdd_modules/supfig_modules_corrected.pdf;downstream/mdd_modules/supfig_modules_corrected.csv
+fig3e	Fig. 3E	scripts/downstream	$PY fig3e_blend.py --net $OUTPATH/downstream/mdd_grn/fig3e_substitute/bundled/network_H4B_q99.9_k5.csv --tag H4B_q99.9_k5 --only_b --tf_order EGR1,EGR4,EGR2,ASCL1,JUN,JUND,FOSB,JUNB,FOS --swap_tg GLB1L3,RBFOX3	downstream/mdd_grn/fig3e_substitute/bundled/fig3e_blend_H4B_q99.9_k5_B_multiply_PRGn.pdf
+tab_network	Table S9 (CSV)	scripts/downstream	$PY fig3e_network_tables.py	
+si_enrichr	S10	scripts/downstream	$PY supfig_enrichr.py --arm consh4c	downstream/mdd_enrichment/supfig_enrichr_consh4c.pdf
+si_great_prep	S11 (inputs)	scripts/downstream	$PY mdd_great_hmagma.py --stage prep --arm consh4c	downstream/mdd_great/consh4c/inputs.csv
+si_great_r	S11 (rGREAT)	scripts/downstream	$RSCRIPT mdd_great.R $OUTPATH/downstream/mdd_great/consh4c/beds $DATAPATH/brain_gmt_cortical.gmt $OUTPATH/downstream/mdd_great/consh4c/csv	downstream/mdd_great/consh4c/csv
+si_great	S11	scripts/downstream	$PY mdd_great_hmagma.py --stage plot --arm consh4c	
+si_grn_robustness	S13	scripts/downstream	$PY fig3e_robustness.py --arms H4B0 H4B1 H4B2 H4B3 H4B4 --hubs JUND JUNB EGR1 --qs 95 97.5 99 99.5 99.9 --ks 1 2 3 4 5 --also ASCL1 --rec_q 99.9 --mark 99.9 5 1 --colour worst --k3_out '' --suffix _H4B	
+si_paired_validation	S14	scripts/downstream	$PY supfig_paired_validation.py	downstream/paired_grn/supfig_paired_validation.pdf
+fig4_values	Fig. 4B, 4C (values)	scripts/downstream	$PY fig4_consensus.py	downstream/dev_velmeshev/consensus/fig4bc_values.csv
+fig4ad	Fig. 4A, 4D	scripts/downstream	$PY fig4ad_final.py --seed 1	
+fig4bc	Fig. 4B, 4C	scripts/downstream	$PY fig4c_final.py	
+si_dev_latents	S15	scripts/downstream	$PY supfig_dev_rebuild.py --latents	downstream/si_rebuild/supfig_dev_latents.pdf;downstream/si_rebuild/dev_latents_dpt_check.csv
+si_dev_ages	S17	scripts/downstream	$PY supfig_dev_rebuild.py --ages	downstream/si_rebuild/supfig_dev_age_densities.pdf
+fig5_main	Fig. 5B, 5E, 5G, cluster tests, tier 3	scripts/downstream	$PY fig5_final.py --arm Lw01e8s0_off --cluster joint --res 0.1128	downstream/dev_mdd/branch/fig5_final/Lw01e8s0_off/joint9_r0.113/cluster_tests.csv
+fig5_tiers	Fig. 5 tiers 1-2 (donor-level)	scripts/downstream	$PY fig5_final_tiers.py --dir $OUTPATH/downstream/dev_mdd/branch/fig5_final/Lw01e8s0_off/joint9_r0.113	
+fig5c	Fig. 5C	scripts/downstream	$PY fig5c_panel.py --arms Lw01e8s0_off --outdir $OUTPATH/downstream/dev_mdd/branch/fig5_final/Lw01e8s0_off/joint9_r0.113	
+fig5d_female	Fig. 5D	scripts/downstream	$PY fig5d_effects.py --sd --annotate --sex female	
+fig5d_male	S21A	scripts/downstream	$PY fig5d_effects.py --sd --annotate --sex male	
+fig5eg	Fig. 5E, 5G (final panel sizes)	scripts/downstream	$PY fig5_final.py --arm Lw01e8s0_off --cluster joint --res 0.1128 --eg_only	
+fig5f	Fig. 5F (title of the stored SVG)	scripts/downstream	$PY fig5f_svg_title.py $OUTPATH/dev_post_hoc_results/devmdd_fig6_orig_20251205.svg $OUTPATH/dev_post_hoc_results/devmdd_fig6.svg "−log(FDR)"	dev_post_hoc_results/devmdd_fig6.svg
+si_devmdd_densities	S19-S20	scripts/downstream	$PY supfig_dev_rebuild.py --devmdd	
+si_devmdd_stats	S22, S23 (inputs)	scripts/downstream	$PY dev_mdd_stats.py && $PY dev_mdd_stats.py --aging && $PY aging_references.py	
+si_donor_estimates	S22	scripts/downstream	$PY supfig_donor_estimates.py	
+si_age_references	S23	scripts/downstream	$PY supfig_age_references.py	
+tab_cluster_tests	Table S10	scripts/downstream	$PY suptab_cluster_tests.py	

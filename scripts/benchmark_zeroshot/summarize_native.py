@@ -15,6 +15,7 @@ from argparse import ArgumentParser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from io_utils import OUTPATH, DATASETS
+BENCH_TARGETS = list(DATASETS) + ['MDD']  # targets of the native benchmark (Fig. 2B, 2C)
 from summarize_benchmark import read_leaf_csv, runtime
 
 import numpy as np
@@ -91,7 +92,9 @@ if __name__ == '__main__':
         rows += collect(root, m, 'target', 'native')
         if m == 'clip_teacher':
             rows += collect(root, m, 'source', 'native')
-        for leaf in glob(os.path.join(root, '*', '*', '*')):
+        for leaf in sorted(glob(os.path.join(root, '*', '*', '*'))):
+            if leaf.split(os.sep)[-3] not in BENCH_TARGETS:  # later runs in the same folders (e.g. Cortex_Velmeshev teachers) are not part of the benchmark
+                continue
             rt.append(dict(method=m, leaf=leaf, **runtime(leaf)))
     for m, (_, d) in CANDIDATES.items():  # updated students (student_regime leaves, scored by the same evaluator)
         rows += collect(os.path.join(OUTPATH, 'student_regime', d), m, 'target', 'native')

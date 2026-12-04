@@ -32,3 +32,17 @@ def test_align_features_order_and_missing():
     assert np.array_equal(out[:, 0], X.toarray()[:, 3]) and np.all(out[:, 1] == 0) and np.array_equal(out[:, 2], X.toarray()[:, 1])
     with pytest.raises(KeyError):
         align_features(X, names, ['zz'], fill_missing=False)
+
+
+def test_harmonize_peaks():
+    import anndata as ad, pandas as pd
+    from eclare.preprocessing import harmonize_peaks
+    q = ['chr1:100-200', 'chr1:150-260', 'chr1:1000-1100', 'chr2:50-80', 'chr3:10-20']
+    ref = ['chr1:120-180', 'chr1:190-300', 'chr2:0-100', 'chr1:5000-5100']
+    X = sp.csr_matrix(np.array([[1, 2, 4, 8, 16], [0, 1, 0, 0, 1]], dtype=np.float32))
+    a = ad.AnnData(X, var=pd.DataFrame(index=q))
+    h = harmonize_peaks(a, ref)
+    # chr1:100-200 overlaps ref0 by 60 and ref1 by 10 -> ref0; chr1:150-260 overlaps ref0 by 30, ref1 by 70 -> ref1; chr2 -> ref2
+    assert list(h.var_names) == ref
+    assert np.array_equal(h.X.toarray(), np.array([[1, 2, 8, 0], [0, 1, 0, 0]], dtype=np.float32))
+    assert h.uns['harmonize_peaks']['n_peaks_mapped'] == 3

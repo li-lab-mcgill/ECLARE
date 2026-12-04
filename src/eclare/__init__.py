@@ -18,7 +18,7 @@ __version__ = "1.1.0"
 _LAZY = {
     'EclareModel': 'eclare.training', 'train_teacher': 'eclare.training', 'train_student': 'eclare.training',
     'load_model': 'eclare.training', 'embed': 'eclare.training', 'RECOMMENDED_STUDENT': 'eclare.training',
-    'EclarePrep': 'eclare.preprocessing', 'align_features': 'eclare.preprocessing',
+    'EclarePrep': 'eclare.preprocessing', 'align_features': 'eclare.preprocessing', 'harmonize_peaks': 'eclare.preprocessing',
     'CLIP': 'eclare.models',
 }
 

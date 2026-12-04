@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-__all__ = ['EclarePrep', 'normalize_log1p', 'seurat_hvg', 'align_features', 'dense_rows']
+__all__ = ['EclarePrep', 'normalize_log1p', 'seurat_hvg', 'align_features', 'harmonize_peaks', 'parse_peaks', 'dense_rows']
 
 
 def normalize_log1p(X, target_sum=1e4):
@@ -133,25 +133,81 @@ def align_features(X, var_names, features, fill_missing=True, what='features'):
     """Columns of ``X`` (raw counts, nuclei x ``var_names``) reordered to ``features``.
 
     Features absent from ``var_names`` are filled with zeros (with a warning giving their number) when ``fill_missing`` is True,
-    otherwise a KeyError is raised. Returns a CSR float32 matrix with ``len(features)`` columns."""
+    otherwise a KeyError is raised. Returns a CSR matrix with ``len(features)`` columns and the input dtype; columns are selected
+    on the CSR matrix (as AnnData slicing does), which keeps results bit-identical to the manuscript's harness."""
     var_names = pd.Index(np.asarray(var_names).astype(str))
     features = pd.Index(np.asarray(features).astype(str))
+    X = sp.csr_matrix(X)  # input dtype kept (the preprocessing converts); row-major column selection as AnnData slicing does
     if var_names.equals(features):
-        return sp.csr_matrix(X, dtype=np.float32)
+        return X
     pos = var_names.get_indexer(features)
     missing = pos < 0
-    if missing.any():
-        if not fill_missing:
-            raise KeyError(f'{int(missing.sum())} of {len(features)} {what} are absent from the data')
-        warnings.warn(f'{int(missing.sum())} of {len(features)} {what} are absent from the data and set to 0')
-    Xc = sp.csc_matrix(X, dtype=np.float32)
     if not missing.any():
-        return Xc[:, pos].tocsr()
+        return X[:, pos]
+    if not fill_missing:
+        raise KeyError(f'{int(missing.sum())} of {len(features)} {what} are absent from the data')
+    warnings.warn(f'{int(missing.sum())} of {len(features)} {what} are absent from the data and set to 0')
     present = np.flatnonzero(~missing)
-    sub = Xc[:, pos[present]].tocsr()
-    out = sp.hstack([sub, sp.csr_matrix((X.shape[0], int(missing.sum())), dtype=np.float32)]).tocsr()
+    out = sp.hstack([X[:, pos[present]], sp.csr_matrix((X.shape[0], int(missing.sum())), dtype=X.dtype)]).tocsr()
     order = np.argsort(np.concatenate([present, np.flatnonzero(missing)]), kind='stable')
-    return out[:, order].tocsr()
+    return out[:, order]
+
+
+def parse_peaks(names):
+    """Chromosome, start and end of peak names such as ``chr1:100-600`` or ``chr1-100-600``. Returns three numpy arrays."""
+    chrom, start, end = [], [], []
+    for n in map(str, names):
+        if ':' in n:
+            c, rest = n.split(':', 1)
+            a, b = rest.split('-', 1)
+        else:
+            c, a, b = n.rsplit('-', 2)
+        chrom.append(c); start.append(int(a)); end.append(int(b))
+    return np.asarray(chrom), np.asarray(start, dtype=np.int64), np.asarray(end, dtype=np.int64)
+
+
+def harmonize_peaks(atac, reference_peaks, layer=None, min_overlap=1):
+    """Re-express ATAC counts on another peak set (e.g. the target dataset's peaks, so that a teacher trained on this dataset can
+    read the target nuclei).
+
+    Each peak of ``atac`` is assigned to the reference peak it overlaps most (at least ``min_overlap`` bp); counts of peaks assigned
+    to the same reference peak are summed; reference peaks that no peak overlaps get zero counts. Returns a new AnnData with the
+    same ``obs`` and ``var_names = reference_peaks``; ``uns['harmonize_peaks']`` records how many peaks were mapped."""
+    import anndata as ad
+    reference_peaks = pd.Index(np.asarray(reference_peaks).astype(str))
+    qc, qs, qe = parse_peaks(atac.var_names)
+    rc, rs, re_ = parse_peaks(reference_peaks)
+    assign = np.full(len(qc), -1, dtype=np.int64)
+    for c in np.unique(qc):
+        qi = np.flatnonzero(qc == c)
+        ri = np.flatnonzero(rc == c)
+        if len(ri) == 0:
+            continue
+        order = ri[np.argsort(rs[ri], kind='stable')]
+        r_start, r_end = rs[order], re_[order]
+        max_end = np.maximum.accumulate(r_end)  # robust to overlapping reference peaks
+        lo = np.searchsorted(max_end, qs[qi], side='right')  # first reference peak that can end after the query start
+        hi = np.searchsorted(r_start, qe[qi], side='left')   # reference peaks starting before the query end
+        for k, q in enumerate(qi):
+            if hi[k] <= lo[k]:
+                continue
+            cand = np.arange(lo[k], hi[k])
+            ov = np.minimum(r_end[cand], qe[q]) - np.maximum(r_start[cand], qs[q])
+            j = int(np.argmax(ov))
+            if ov[j] >= min_overlap:
+                assign[q] = order[cand[j]]
+    mapped = assign >= 0
+    M = sp.csr_matrix((np.ones(int(mapped.sum()), dtype=np.float32), (np.flatnonzero(mapped), assign[mapped])),
+                      shape=(len(qc), len(reference_peaks)))
+    X = sp.csr_matrix(_counts_matrix(atac, layer), dtype=np.float32) @ M
+    out = ad.AnnData(X=sp.csr_matrix(X), obs=atac.obs.copy(), var=pd.DataFrame(index=reference_peaks))
+    out.uns['harmonize_peaks'] = {'n_peaks_in': int(len(qc)), 'n_peaks_mapped': int(mapped.sum()),
+                                  'n_reference_peaks_covered': int(len(np.unique(assign[mapped])))}
+    return out
+
+
+def _counts_matrix(adata, layer=None):
+    return adata.layers[layer] if layer else adata.X
 
 
 def dense_rows(X, idx, device):
