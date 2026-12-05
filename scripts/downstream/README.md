@@ -1,52 +1,28 @@
-# Downstream analyses: headless pipelines
+# Downstream analyses (Figs. 3–5 and their supplementary items)
 
-These scripts re-run the student-dependent downstream analyses of the manuscript (Figs 3–5) for **any** KD-CLIP / ECLARE
-student. They make explicit the choices that the original notebook-style scripts left implicit: which checkpoint, the
-dropout mode at inference, the random seed, and a few analysis settings. The computations call the same
-`eclare.post_hoc_utils` / `eclare.data_utils` functions that produced the published figures; nothing is re-implemented
-except bookkeeping (which nuclei, which model, which seed) and small numerical utilities.
+Run from this folder in the manuscript environment, with `OUTPATH`, `DATAPATH` and `ECLARE_ROOT` set. The exact commands and
+arguments behind every panel are in `reproducibility/tier1/steps.tsv`; the commands that train the models and produce the
+intermediate files are in `reproducibility/tier2.md`. Outputs go to `$OUTPATH/downstream/<analysis>/`.
 
-| Script | Manuscript | Original script | What it does |
-|---|---|---|---|
-| `mdd_grn.py` | Fig. 3 (GRN, `ssubsec:enrichr_mdd`, `fig3:grn`), SI enrichment figures | `scripts/enrichment_analyses.py` | Per sex × cell type × condition: embed, two-step OT pairing (or random pairing), SEACells, sc-compReg; per sex × cell type: gene-level LR, gamma null, Enrichr (Brain.GMT), TF–TG pruning; summary: MDD-DN enrichment, NR4A2→ABHD17B, ABHD17B in-degree, Fig. 3e subnetwork |
-| `dev_velmeshev.py` | Fig. 4b–c (`fig:dev`) | `scripts/developmental_post_hoc.py` (Cortex_Velmeshev config) | Re-embeds the published nuclei; PAGA/DPT; Spearman(DPT, ordinal pseudotime / age); iLISI, cLISI, NMI/ARI; compares with the stored scJoint / GLUE embeddings |
-| `dev_mdd.py` | Fig. 5b–e (`fig5:devmdd`) | `scripts/developmental_post_hoc.py` (MDD config) | Re-embeds the published PFC_Zhu + MDD ExN nuclei; 200-NN graph, Leiden; kNN label transfer; per-cluster case–control pseudotime tests; donor-level test |
-| `scompreg_recompute.py` | Fig. 3 (sc-compReg) | `eclare.data_utils.get_scompreg_loglikelihood[_full]`, `post_hoc_utils.compute_LR_grns` | Recomputes the gene- and triplet-level sc-compReg statistics from the saved SEACells pseudobulks of `mdd_grn.py`, with the published per-condition weights (reproduces the pipeline exactly) or weights shared by both conditions; adds a TFRP–TG coupling test and an RNA-only control |
-| `compare_grn.py` | Fig. 3 | — | Per-arm claims and pairwise overlaps of the `mdd_grn.py` outputs |
-| `mdd_enrichment.py` | Fig. 3b–c | `scripts/enrichment_analyses.py` (Enrichr, two-step Enrichr) | MDD-DN enrichment per group with the published and the tested-gene background; two-step enrichment vs random MDD-DN subsets; `--deg`: MDD-DN among donor-level DE genes, with the published pyDESeq2 results relabelled to their true gene names |
-| `mdd_modules.py` | Fig. 3d, SI module panels | `scripts/enrichment_analyses.py` (module scores), `scripts/enrichment_plots.py` | Published SEACell module-score test per arm (`--arms`, `P0` = published outputs), the same with SEACells as units, and a donor-level test independent of the pairing (`--donor`) |
-| `train_student.sh` | — | `scripts/eclare_scripts/*.sh` | Trains one student with `eclare_run.py` from an existing CLIP teacher job |
-| `common.py`, `mdd_data.py` | — | — | Model loading and embedding (dropout explicit), OT and random pairing, MDD group selection |
-| `run_grn_arms*.sh`, `run_grn_null.sh`, `run_fig4.sh`, `run_fig5.sh`, `run_retrain_seeds*.sh` | — | — | Drivers for the comparisons below |
-
-Outputs go to `$OUTPATH/downstream/<analysis>/`.
+| Analysis | Scripts |
+|---|---|
+| Shared | `common.py` (load a package student from its `model_uri.txt` and embed with dropout on or off), `harness_student.py` (load and embed harness students `student.pt`), `train_student.sh` (train one package student with `eclare_run.py`), `hpo_selection.py`, `rule_figures.py`, `supfig_bad_teacher.py` |
+| Fig. 3: MDD pairing and sc-compReg | `mdd_data.py` (sex × cell type × condition groups), `mdd_grn.py` (pairing, SEACells, sc-compReg per group), `mdd_grn_rescore.py` (re-scoring with Spearman peak–gene correlations), `scompreg_recompute.py`, `compare_grn.py`; chains `run_harness_fig3_B.sh`, `run_consensus_h4*.sh`, `run_grn_arms*.sh`, `run_grn_null.sh` |
+| Fig. 3A–D: embedding, enrichment, modules | `fig3a_harness_umap.py`, `fig3a_panel.py`, `fig3a_umap.py`, `mdd_enrichment.py` (consensus targets, DESeq2 relabelled by gene name), `fig3b_panel.py`, `fig3c_panel.py`, `fig3bcd_runs_eval.py`, `fig3bcd_runs_summary.py`, `fig3b_consensus_sweep.py`, `fig3c_inherited.py`, `mdd_modules.py`, `fig3d_from_runs.py`, `fig3d_panel.py`, `supfig_enrichr.py`, `mdd_great_hmagma.py` + `mdd_great.R` (`setup_rgreat_env.sh`) |
+| Fig. 3E: enhancer–target network | `fig3e_substitute.py`, `fig3e_networks.py`, `fig3e_blend.py`, `fig3e_network_tables.py`, `fig3e_robustness.py` |
+| Fig. S14: paired-data validation | `consensus_links_vs_paired.py`, `mdd_links_vs_paired.py`, `paired_grn_validation.py`, `run_paired_students.sh`, `part_a_permutation_null.py` + `run_perm_null.sh`, `supfig_paired_validation.py` |
+| Fig. 4: development (Cortex_Velmeshev) | `loso_teacher_weights.py`, `run_dropclean_dv.sh`, `run_kl_seeds.sh`, `dev_velmeshev.py`, `fig4a_resemblance.py`, `fig4_consensus.py`, `fig4_sensitivity.py`, `fig4a_new_regime.py`, `fig4ad_final.py`, `fig4c_final.py`, `fig4d_velmeshev_eregulons.py`, `pi_brief_figures.py` (writes the layout file used by 4A / 4D), `supfig_dev_rebuild.py` |
+| Fig. 5: development and MDD | `dev_mdd.py`, `fig5_branch.py`, `fig5_final.py`, `fig5_final_tiers.py`, `fig5_candidates.py`, `fig5eg_branch.py`, `fig5eg_panels.py`, `fig5c_panel.py`, `fig5d_effects.py`, `fig5f_svg_title.py`, `tiered_inference.py`, `dev_mdd_stats.py`, `aging_references.py`, `mdd_ordinal_scores.py`, `fig5_results_tables.py`, `fig5_pooled_sex.py`, `supfig_donor_estimates.py`, `supfig_age_references.py`, `suptab_cluster_tests.py`; queue `run_fig5_queue.sh`, `run_fig5_branch_*.sh` |
 
 ## Student models
 
-`--model` / `--students` take `<job dir>:<target>[/<source>]:<replicate>`, e.g. `eclare_mdd_16103846:0` or
-`kd_clip_mdd_07185908:MDD/PFC_Zhu:0` (the folder of `model_uri.txt` under `$OUTPATH`). The encoders are rebuilt from the
-logged weights as an `eclare.models.CLIP` module and embedded with dropout explicitly on (`train`, seeded) or off (`eval`).
+`--model` / `--students` take `<job dir>:<target>[/<source>]:<replicate>` for package students, e.g.
+`kd_clip_mdd_dmLw01e8s0:MDD/PFC_Zhu:0` (the folder of `model_uri.txt` under `$OUTPATH`), or `harness:<folder>` for harness
+students (`student.pt`). Encoders are rebuilt as `eclare.models.CLIP` modules and embed with dropout explicitly off (`eval`) or on
+(`train`, seeded).
 
-Published models behind each figure:
+## Settings that reproduce the original analysis
 
-| Figure | Student | Teachers | Notes |
-|---|---|---|---|
-| Fig. 3 | `eclare_mdd_16103846` rep 0  | `clip_mdd_15093733`: DLPFC_Anderson, DLPFC_Ma, Midbrain_Adams, PFC_Zhu, mouse brain, PBMC | 256 × 2, dropout 0.3, T = 1, λ = 0.1, 10 epochs; embedded with dropout **on** for the pairing |
-| Fig. 4 | `eclare_cortex_velmeshev_04164533` rep 0 | `clip_cortex_velmeshev_25165730`: PFC_Zhu, PFC_V1_Wang | 256 × 2, dropout 0.3, λ = 0.1, 10 epochs; stored embedding = dropout **off** |
-| Fig. 5 | `kd_clip_mdd_07185908` (PFC_Zhu → MDD) | `clip_mdd_04163347` PFC_Zhu | 64 × 3, dropout 0.3, λ = 0.006, 100 epochs, ExN only; embedded with dropout **on** |
-
-## Analysis options of `mdd_grn.py`
-
-| Option | Published analysis | Alternative | Why it matters |
-|---|---|---|---|
-| `--dropout` | `on` | `off` | dropout at inference makes the pairing stochastic (unseeded in the original script) |
-| `--sex_match` | `substring` | `exact` | `'female'` contains `'male'`: with substring matching the male groups also contain the female nuclei |
-| `--peak_gene_corr` | `argsort` | `spearman` | the peak–gene "Spearman" correlation was the Pearson correlation of `argsort` outputs, which are not ranks |
-| `--pairing` | `ot` | `random` | random pairing within each group is the negative control for the contribution of the embedding |
-
-## Environment notes (`eclare_env`)
-
-- numpy's bundled OpenBLAS is built with `MAX_THREADS=2`; more threads make LAPACK calls hang.
-- MKL (Intel OpenMP) and scikit-learn (GNU OpenMP) are both loaded. Without `MKL_THREADING_LAYER=GNU`, LAPACK calls made
-  after `import scanpy` crash, hang, or fail with `ARPACK error 3`.
-- The scripts set both at the top; set them too when running `scripts/enrichment_analyses.py` or `developmental_post_hoc.py`.
+`mdd_grn.py` keeps the original sc-compReg settings as defaults (`--sex_match substring --peak_gene_corr argsort`), so that its runs
+reproduce the "manuscript settings" arms; the final Fig. 3B–3D consensus combines them with exact-sex male runs
+(`--sex_match exact`) and Spearman re-scoring (`mdd_grn_rescore.py --peak_gene_corr spearman`).
