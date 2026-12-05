@@ -6,9 +6,10 @@
 Three paired multiome datasets of human prefrontal cortex: DLPFC_Anderson (GEO GSE214637), DLPFC_Ma (GSE207334) and PFC_Zhu
 (GSE204684). For each, a random subset of nuclei (both modalities of the same nuclei, raw counts, obs: cell_type, donor); every gene
 of the benchmark inputs, and the peaks (the dataset's own peak set) with at least one count in the subset. Writes
-<dataset>_{rna,atac}.h5ad, README.md and SHA256SUMS.
+<dataset>_{rna,atac}.h5ad, gene_coords_grch38.tsv (gene coordinates from GENCODE v38, written by
+scripts/benchmark_zeroshot/gene_coords.py), README.md and SHA256SUMS.
 """
-import argparse, hashlib, os
+import argparse, hashlib, os, shutil
 import numpy as np
 import anndata as ad
 import scipy.sparse as sp
@@ -37,13 +38,15 @@ for d, acc in DATASETS.items():
         x.write_h5ad(os.path.join(a.out, f'{d}_{m}.h5ad'), compression='gzip')
     rows.append(f'| {d} | {acc} | {rna.n_obs} | {rna.n_vars} | {atac.n_vars} | {rna.obs.cell_type.nunique()} | {rna.obs.donor.nunique()} |')
     print(d, rna.shape, atac.shape, flush=True)
+shutil.copy(os.path.join(a.inputs, 'gene_coords_grch38.tsv'), a.out)
 open(os.path.join(a.out, 'README.md'), 'w').write(f"""# ECLARE tutorial data
 
 Raw-count subsets of three public paired multiome (snRNA-seq + snATAC-seq) datasets of human prefrontal cortex, used by the ECLARE
 tutorials (https://github.com/li-lab-mcgill/ECLARE, `tutorials/`). Built by `reproducibility/make_tutorial_data.py` (seed {a.seed},
 {a.n} nuclei per dataset) from the benchmark inputs of the ECLARE manuscript. RNA and ATAC files of a dataset hold the same nuclei
 in the same order. `.obs`: `cell_type` (labels of the original study), `donor`. Peaks are each dataset's own peak set
-(`chr:start-end`, GRCh38); genes are symbols.
+(`chr:start-end`, GRCh38); genes are symbols. `gene_coords_grch38.tsv`: gene coordinates (GENCODE v38; 0-based start, end, strand)
+used to link peaks to genes in Tutorial 3.
 
 | Dataset | Accession | Nuclei | Genes | Peaks | Cell types | Donors |
 |---|---|---|---|---|---|---|
@@ -53,7 +56,7 @@ Please cite the original studies (see the ECLARE manuscript, Table S11) when usi
 """)
 with open(os.path.join(a.out, 'SHA256SUMS'), 'w') as f:
     for fn in sorted(os.listdir(a.out)):
-        if fn.endswith('.h5ad'):
+        if fn.endswith(('.h5ad', '.tsv')):
             h = hashlib.sha256(open(os.path.join(a.out, fn), 'rb').read()).hexdigest()
             f.write(f'{h}  {fn}\n')
 print('done')

@@ -32,7 +32,7 @@ fig4ad	Fig. 4A, 4D	scripts/downstream	$PY fig4ad_final.py --seed 1
 fig4bc	Fig. 4B, 4C	scripts/downstream	$PY fig4c_final.py	
 si_dev_latents	S15	scripts/downstream	$PY supfig_dev_rebuild.py --latents	downstream/si_rebuild/supfig_dev_latents.pdf;downstream/si_rebuild/dev_latents_dpt_check.csv
 si_dev_ages	S17	scripts/downstream	$PY supfig_dev_rebuild.py --ages	downstream/si_rebuild/supfig_dev_age_densities.pdf
-fig5_main	Fig. 5B, 5E, 5G, cluster tests, tier 3	scripts/downstream	$PY fig5_final.py --arm Lw01e8s0_off --cluster joint --res 0.1128	downstream/dev_mdd/branch/fig5_final/Lw01e8s0_off/joint9_r0.113/cluster_tests.csv
+fig5_main	Fig. 5B, 5E, 5G, cluster tests, tier 3	scripts/downstream	$PY fig5_final.py --arm Lw01e8s0_off --cluster joint --res 0.1128 --no_stamp	downstream/dev_mdd/branch/fig5_final/Lw01e8s0_off/joint9_r0.113/cluster_tests.csv
 fig5_tiers	Fig. 5 tiers 1-2 (donor-level)	scripts/downstream	$PY fig5_final_tiers.py --dir $OUTPATH/downstream/dev_mdd/branch/fig5_final/Lw01e8s0_off/joint9_r0.113	
 fig5c	Fig. 5C	scripts/downstream	$PY fig5c_panel.py --arms Lw01e8s0_off --outdir $OUTPATH/downstream/dev_mdd/branch/fig5_final/Lw01e8s0_off/joint9_r0.113	
 fig5d_female	Fig. 5D	scripts/downstream	$PY fig5d_effects.py --sd --annotate --sex female	
