@@ -33,9 +33,10 @@ REPLICATE_SEEDS = {0: 0, 1: 1, 2: 2}
 N_HELDOUT = 5000
 SMOKE_LEAF = ('DLPFC_Ma', 'DLPFC_Anderson', 0)  # (source, target, replicate)
 
-DATAPATH = os.environ['DATAPATH']
-OUTPATH = os.environ['OUTPATH']
-INPUTS_DIR = os.environ.get('ZS_INPUTS', os.path.join(OUTPATH, 'zeroshot_inputs'))
+## folders from the environment (OUTPATH, DATAPATH, ZS_INPUTS); empty when unset, so that --help works without them
+DATAPATH = os.environ.get('DATAPATH', '')
+OUTPATH = os.environ.get('OUTPATH', '')
+INPUTS_DIR = os.environ.get('ZS_INPUTS') or (os.path.join(OUTPATH, 'zeroshot_inputs') if OUTPATH else '')
 GTF_GRCH38 = os.path.join(DATAPATH, 'genome_annot', 'gencode.v38.annotation.gtf')  # peaks are GRCh38 (checked against TSS coverage)
 
 
@@ -256,11 +257,11 @@ def attach_batch(data, target, key, inputs_dir=INPUTS_DIR):
 def native_argparser(description):
     from argparse import ArgumentParser
     parser = ArgumentParser(description=description)
-    parser.add_argument('--target', required=True, choices=DATASETS + list(UNPAIRED_TARGETS))
-    parser.add_argument('--rep', type=int, required=True, choices=list(REPLICATE_SEEDS))
+    parser.add_argument('--target', required=True, choices=DATASETS + list(UNPAIRED_TARGETS), help='target dataset (paired benchmark target, MDD or Cortex_Velmeshev)')
+    parser.add_argument('--rep', type=int, required=True, choices=list(REPLICATE_SEEDS), help='replicate: selects the split and the seed')
     parser.add_argument('--outdir', required=True, help='leaf directory <method_dir>/<target>/<none|ref|source>/<rep>')
     parser.add_argument('--source', default=None, help='single reference/teacher dataset (KD-CLIP, scButterfly)')
-    parser.add_argument('--inputs_dir', default=INPUTS_DIR)
+    parser.add_argument('--inputs_dir', default=INPUTS_DIR, help='benchmark inputs (raw counts, splits, feature maps); default $ZS_INPUTS or $OUTPATH/zeroshot_inputs')
     return parser
 
 
@@ -472,7 +473,7 @@ def common_argparser(description):
     parser = ArgumentParser(description=description)
     parser.add_argument('--source', required=True, choices=DATASETS + ['PFC_V1_Wang'])
     parser.add_argument('--target', required=True, choices=DATASETS + list(UNPAIRED_TARGETS), help='MDD, Cortex_Velmeshev: CLIP teachers of the native benchmark / the Fig. 4 students only')
-    parser.add_argument('--rep', type=int, required=True, choices=list(REPLICATE_SEEDS))
+    parser.add_argument('--rep', type=int, required=True, choices=list(REPLICATE_SEEDS), help='replicate: selects the split and the seed')
     parser.add_argument('--outdir', required=True, help='leaf directory <method_dir>/<target>/<source>/<rep>')
     parser.add_argument('--inputs_dir', default=INPUTS_DIR)
     return parser
