@@ -49,8 +49,8 @@ for name, (rna, atac) in data.items():
 #
 # A teacher must read the target nuclei with the same features it was trained on. Genes are matched by name. Peaks differ between
 # datasets (each study called its own peaks), so we re-express each source dataset's ATAC counts on the **target's peak set**:
-# `eclare.harmonize_peaks` assigns every source peak to the target peak it overlaps most and sums the counts. The target itself is
-# left untouched.
+# `eclare.harmonize_peaks` assigns every source peak to the target peak it overlaps most and sums the counts; target peaks that no
+# source peak overlaps carry no information for that teacher and are dropped. The target itself is left untouched.
 
 # %%
 target = 'PFC_Zhu'
@@ -60,6 +60,7 @@ for name in ['DLPFC_Anderson', 'DLPFC_Ma']:
     rna, atac = data[name]
     genes = rna.var_names.intersection(t_rna.var_names)          # genes shared with the target
     atac_h = eclare.harmonize_peaks(atac, t_atac.var_names)      # ATAC counts on the target's peaks
+    atac_h = atac_h[:, np.asarray(atac_h.X.sum(axis=0)).ravel() > 0].copy()  # drop target peaks this dataset never covers
     sources[name] = (rna[:, genes].copy(), atac_h)
     info = atac_h.uns['harmonize_peaks']
     print(f'{name}: {len(genes)} shared genes; {info["n_peaks_mapped"]} of {info["n_peaks_in"]} peaks mapped onto '

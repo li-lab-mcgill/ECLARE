@@ -30,8 +30,9 @@ for name in ['DLPFC_Anderson', 'DLPFC_Ma']:
     else:  # same steps as Tutorial 1
         rna, atac = load(name)
         rna = rna[:, rna.var_names.intersection(t_rna.var_names)].copy()
-        teachers[name] = eclare.train_teacher(rna, eclare.harmonize_peaks(atac, t_atac.var_names), epochs=30, seed=0, device=DEVICE,
-                                              verbose=False)
+        atac = eclare.harmonize_peaks(atac, t_atac.var_names)
+        atac = atac[:, np.asarray(atac.X.sum(axis=0)).ravel() > 0].copy()
+        teachers[name] = eclare.train_teacher(rna, atac, epochs=30, seed=0, device=DEVICE, verbose=False)
         teachers[name].save(path)
 rng = np.random.default_rng(0)
 rna_u, atac_u = t_rna[rng.permutation(t_rna.n_obs)].copy(), t_atac[rng.permutation(t_atac.n_obs)].copy()

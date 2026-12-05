@@ -11,6 +11,8 @@ si_batch	S8, S9	scripts/benchmark_zeroshot/batch	$PY plot_batch.py	batch_benchma
 tab_variant_selection	Table S7	scripts/benchmark_zeroshot/students	$PY variant_selection_table.py	
 tab_variability_spread	Table S4 (B)	scripts/benchmark_zeroshot	$PY plot_fig2b.py --id 08111004 --eclare eclare_p0l --kdclip kdclip_p0 --tag nodropout_loso	
 tab_labelfree_selection	Table S6	scripts/downstream	$PY hpo_selection.py --method eclare	
+tab_variability_loso	Table S4 (A)	scripts/benchmark_zeroshot/students	$PY suptab_variability_loso.py > $OUTPATH/student_regime/suptab_variability_loso.txt	student_regime/suptab_variability_loso.txt
+num_seed_wins	quoted number: ECLARE from seeds of one source vs KD-CLIP	scripts/benchmark_zeroshot/students	$PY suptab_seed_wins.py > $OUTPATH/student_regime/suptab_seed_wins.txt	student_regime/suptab_seed_wins.txt
 fig3a_umap	Fig. 3A (coordinates)	scripts/downstream	$PY fig3a_harness_umap.py --latents $OUTPATH/downstream/harness_students/P0lB/MDD/0/latents_target_eval.npz --job harness_P0lA_ep4_s0_ctbal --balance_ct	downstream/mdd_grn/fig3a/umap_harness_P0lA_ep4_s0_ctbal.csv.gz
 fig3a	Fig. 3A	scripts/downstream	$PY fig3a_panel.py --job harness_P0lA_ep4_s0_ctbal --s 5 --alpha 0.85 --suffix _s5	downstream/mdd_grn/fig3a/fig3a_harness_P0lA_ep4_s0_ctbal_2panel_s5.pdf
 fig3_runs_eval	Fig. 3B-3D (run-level evidence, consensus)	scripts/downstream	$PY fig3bcd_runs_eval.py --sets h4 h4x h4s h4c random old8 fixed	downstream/mdd_enrichment/runs_eval/enrich_long.csv;downstream/mdd_enrichment/runs_eval/fig3c_long.csv;downstream/mdd_enrichment/runs_eval/modules_long.csv
