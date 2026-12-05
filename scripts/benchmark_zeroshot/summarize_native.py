@@ -186,7 +186,7 @@ if __name__ == '__main__':
             r = g.groupby('rep')[MDD_METRICS].mean()  # one value per replicate
             L.append(f'| {label} | {mode} | {flags} | {len(g)} | ' + ' | '.join(fmt(r[c].mean(), r[c].std()) for c in MDD_METRICS) + ' |')
         L += ['', 'Published models (Fig. 2c, January 2025) are re-embedded on the evaluation nuclei. KD-CLIP and ECLARE embed with dropout '
-              'active (p = 0.3, seeded), as in the published validation ; CLIP embeds with dropout off. '
+              'active (p = 0.3, seeded), as in the published validation; CLIP embeds with dropout off. '
               'Dropout-off student latents are saved in each leaf (latents_target_eval_nodropout.npz).', '']
         for m in ['pub_kdclip', 'pub_clip', 'clip']:
             g = q[q.method == m]

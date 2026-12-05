@@ -1,5 +1,5 @@
 """
-Fig. 3c inherited-composition check for consensus target sets . MDD-DN is itself rich in oligodendrocyte-lineage genes, so the
+Fig. 3c inherited-composition check for consensus target sets. MDD-DN is itself rich in oligodendrocyte-lineage genes, so the
 two-step enrichment of any MDD-DN subset returns oligodendrocyte terms. For each consensus set, the pooled MDD-DN genes of the eligible
 groups (as Fig. 3c) are compared with random MDD-DN subsets of the same size drawn from
   'tested'  MDD-DN genes among the target genes tested by sc-compReg in the eligible groups (brainSCOPE targets), the fair null

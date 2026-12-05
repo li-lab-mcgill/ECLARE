@@ -1,5 +1,5 @@
 #!/bin/bash
-# PREPARED, NOT LAUNCHED . Fig. 4 KL student trained 30 epochs instead of 10 (everything else as run_kl_seeds.sh: LOSO consensus OT,
+# PREPARED, NOT LAUNCHED. Fig. 4 KL student trained 30 epochs instead of 10 (everything else as run_kl_seeds.sh: LOSO consensus OT,
 # dropout 0.3 + MMD on a dropout-free pass, eval-mode embedding), seeds 0-2 in parallel on three GPUs (~36 min per 10 epochs -> ~1.8 h);
 # then embeddings (dev_velmeshev.py, arms KL30_0-2) and trajectory metrics (fig4_consensus.py, arm group 'same, 30 training epochs').
 # Compare with the 10-epoch KL arms (KL, KL1, KL2): DPT-vs-ordinal 0.563 (SD 0.041), iLISI 0.457 (0.053), within-type ordinal 0.409 (0.026).

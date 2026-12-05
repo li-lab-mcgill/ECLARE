@@ -1,6 +1,6 @@
 """
 donor-level inference: three-tier inference for the female case-control shifts of Fig. 5e (ordinal pseudotime) and Fig. 5g (EGR1 eRegulon
-cell score). The specification below was fixed before this script was first run . It comes after the option
+cell score). The specification below was fixed before this script was first run. It comes after the option
 analyses of dev_mdd_stats.py, so the pooled test is a secondary, post hoc global analysis.
 
 Units are donors. Components c = branch (L23, L46: the Leiden clusters of the published paths, the root cluster in both) x

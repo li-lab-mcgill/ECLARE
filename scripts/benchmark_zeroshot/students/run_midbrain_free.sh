@@ -4,7 +4,7 @@
 ## no dropout, LOSO consensus, 10 epochs; configurations lambda {0, 0.1} x MMD weight {3, 10} (lambda 0.1 / weight 10 leaves already exist).
 ## 27 new leaves, about 14 min each on up to 8 GPUs (~1 h). Waits for: valcurves (tmux `valcurves`, log "valcurves finished") and
 ## the Velmeshev package-input students (tmux `vel_pkginputs`). Then runs midbrain_free_check.py.
-## Log: $OUTPATH/student_regime/midbrain_free.log ; results: $OUTPATH/student_regime/selection/midbrain_free/summary.md
+## Log: $OUTPATH/student_regime/midbrain_free.log; results: $OUTPATH/student_regime/selection/midbrain_free/summary.md
 HERE=$(cd "$(dirname "$0")" && pwd)
 export OUTPATH=${OUTPATH:?set OUTPATH}
 PY=python

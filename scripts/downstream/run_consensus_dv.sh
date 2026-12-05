@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fig. 4 under consensus OT . Cortex_Velmeshev students with the teachers of the published Fig. 4 model
+# Fig. 4 under consensus OT. Cortex_Velmeshev students with the teachers of the published Fig. 4 model
 # (clip_cortex_velmeshev_25165730: PFC_Zhu, PFC_V1_Wang), new regime (as dvnew0-2), 3 seeds per rule:
 #   dvcon<s>  consensus OT, KD mixture unchanged;  dvlos<s>  consensus OT and KD mixture with LOSO teacher weights
 # One lane (each student loads the 709k-nucleus RNA file, ~75 GB), then the Fig. 4 evaluation (dev_velmeshev.py: embeddings of the

@@ -416,7 +416,7 @@ def retain_feature_overlap(
 
     ## subset genes_to_peaks_binary_mask
     if genes_to_peaks_binary_mask is not None:
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask.loc[ list(target_rna.var.index) , list(target_atac.var.index) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask.loc[ list(target_rna.var.index), list(target_atac.var.index) ]
         genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[target_genes_filt, :]
         genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[:, target_peaks_filt]
 
@@ -953,7 +953,7 @@ def mdd_setup(
 
         #genes_sort_idxs = np.isin(genes_peaks_dict['genes'], list(overlapping_genes))
         #peaks_sort_idxs = np.isin(genes_peaks_dict['peaks'], list(overlapping_peaks))
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ genes_sort_idxs , peaks_sort_idxs ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ genes_sort_idxs, peaks_sort_idxs ]
         #genes_peaks_dict['genes'] = genes_peaks_dict['genes'][genes_sort_idxs]
         #genes_peaks_dict['peaks'] = genes_peaks_dict['peaks'][peaks_sort_idxs]
 
@@ -1228,7 +1228,7 @@ def pfc_zhu_setup(args, cell_group='Cell type', batch_group='Donor ID', hvg_only
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -1514,7 +1514,7 @@ def cortex_velmeshev_setup(args, cell_group='Lineage', batch_group='subject', hv
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -1729,7 +1729,7 @@ def pfc_v1_wang_setup(args, cell_group='type', batch_group='subject', hvg_only=T
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -1897,7 +1897,7 @@ def dlpfc_anderson_setup(args, cell_group='predicted.id', batch_group='id', hvg_
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -2045,7 +2045,7 @@ def midbrain_adams_setup(args, cell_group='cell_type', batch_group='subject', hv
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -2189,7 +2189,7 @@ def dlpfc_ma_setup(args, cell_group='subclass', batch_group='samplename', hvg_on
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -2551,7 +2551,7 @@ def mouse_brain_10x_setup(args, cell_group='GEX Graph-based', batch_group=None, 
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -2687,7 +2687,7 @@ def pbmc_10x_setup(args, cell_group='seurat_annotations', batch_group=None, hvg_
             ## find peaks and genes that overlap
             overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
             overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-            #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+            #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
             ## subset RNA genes
             rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()

@@ -3,7 +3,7 @@ Figures of the native-protocol benchmarks (eclare_env), in the style of Fig. 2a 
 stays visible). All markers are circles and identity is coded by colour only (user, canvas 2026-12-02). Paired targets: colour = target
 dataset (Dark2). MDD (Fig. 2c): colour = teacher / source dataset with the same Dark2 colours as Figs. 2a-b (single-source points: KD-CLIP,
 CLIP); black squares = all four sources (ECLARE's teachers; multiVI / Cobolt / Seurat references), black triangles = fitted on MDD
-directly . Footnotes
+directly. Footnotes
 (transductive *, label-supervised †, dashed line) are in the captions, not in the figures. Reads <bench>/metrics_long.csv
 (summarize_native.py) and writes into <bench>/figures/:
   native_paired<tag>.{pdf,png}   Exp 1: per-leaf target metrics; reused Fig. 2a runs (CLIP, scButterfly, MOJITOO) after a dashed separator

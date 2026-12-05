@@ -1,5 +1,5 @@
 #!/bin/bash
-## Male groups with exact sex matching for the 15 Fig. 3-student runs . The analysis settings of the manuscript match 'male'
+## Male groups with exact sex matching for the 15 Fig. 3-student runs. The analysis settings of the manuscript match 'male'
 ## as a substring of the sex label, so its 'male' groups pool all donors (36 cases / 31 controls instead of 17 / 16). Same students,
 ## SEACell seeds and other settings as run_consensus_h4.sh; only --sex_match exact, male groups only, pair + group stages.
 ##   H4B<s>pub[_r<k>]x   (female groups are identical under both settings and are taken from the h4 runs)

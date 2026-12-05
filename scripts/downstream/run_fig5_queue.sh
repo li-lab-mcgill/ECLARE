@@ -5,7 +5,7 @@
 # e.g. dmLw003e30s0 0 04163347 30 --mmd_weight 0.03 --mmd_clean --mmd_sigmas 0.02 0.05 0.1 0.2 0.35
 # All students: KD-CLIP with the PFC_Zhu teacher (--source_dataset PFC_Zhu), MDD ExN only, features 6816_by_55284.
 # Claimed = $OUTPATH/kd_clip_mdd_<job>/.claim; done = .../MDD/PFC_Zhu/0/model_uri.txt. Lanes exit when nothing is left.
-#   GPUS="1 2 3" QUEUE=... bash run_fig5_queue.sh   (in tmux) ; log $LOG
+#   GPUS="1 2 3" QUEUE=... bash run_fig5_queue.sh   (in tmux); log $LOG
 cd "$(dirname "$0")"
 export OUTPATH=${OUTPATH:?set OUTPATH}
 QUEUE=${QUEUE:-$OUTPATH/downstream/dev_mdd/branch/queue.txt}

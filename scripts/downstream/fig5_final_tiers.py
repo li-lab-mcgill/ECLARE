@@ -1,6 +1,6 @@
 """
 Three-tier Fig. 5e / 5g inference (tiered_inference.py, as used for the published clusters) on the branch clusters of a fig5_final.py
-variant , for the  numbers (K1, K2, K6):
+variant, for the  numbers (K1, K2, K6):
   tier 1  cluster-level descriptives (sign counts of case - control nucleus / donor mean differences per cluster x modality)
   tier 2  donor-level exploratory estimates (donor means of cluster-centred values; permutation p, bootstrap CI, Hedges g), plus the
           5g sensitivity variants (per-modality z-scores, RNA rows only) and per-branch 5g estimates

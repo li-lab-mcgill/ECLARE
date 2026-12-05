@@ -1,5 +1,5 @@
 """
-Fig. 3c regenerated , consistent with the new Fig. 3b (fig3b_panel.py; expressed-gene background): two-step enrichment as
+Fig. 3c regenerated, consistent with the new Fig. 3b (fig3b_panel.py; expressed-gene background): two-step enrichment as
 published (mdd_enrichment.py docstring). Step 1: the groups (sex x cell type) whose sc-compReg target genes are enriched for MDD-DN
 (adjusted p < 0.05, expressed-gene background). Step 2: the MDD-DN genes among those target genes, pooled over the eligible groups, are
 submitted to Enrichr (Brain.GMT) with the genes expressed in any eligible group as background. Layout as published: top terms by FDR,

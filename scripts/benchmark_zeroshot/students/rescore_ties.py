@@ -1,5 +1,5 @@
 """
-Latent collapse and tie-aware pairing on every stored evaluation latent file .
+Latent collapse and tie-aware pairing on every stored evaluation latent file.
 
 Why: students with a final ReLU + L2 normalisation trained without dropout collapse to sparse, often one-hot latents, so many nuclei share
 identical points. eclare.eval_utils.foscttm_moscot counts only strictly closer nuclei (c < d_true), so a tie with the true partner counts
