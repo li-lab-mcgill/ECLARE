@@ -32,7 +32,55 @@ Every step was re-run in a copy-on-write sandbox (the original files could not b
 with the originals: tables numerically (relative tolerance 1e-9), figures by rasterising them (mean absolute pixel difference
 ≤ 0.5 on a 0–255 scale) and by their text.
 
-RESULTS_TABLE
+| Step | Items | Files compared | Result | Time (s) |
+|---|---|---|---|---|
+| `fig2_summary_zeroshot` | Fig. 2A, S1 (inputs) | 3 (equal 1, identical 2) | reproduced | 80 |
+| `fig2_summary_native` | Fig. 2B, 2C, S2 (inputs) | 3 (equal 1, identical 2) | reproduced (after restricting the runtime summary to the benchmark targets) | 48 |
+| `fig2a` | Fig. 2A, S1 | 4 (close 2, identical 2) | reproduced | 35 |
+| `fig2bc` | Fig. 2B, 2C, S2 | 10 (close 5, identical 5) | reproduced | 46 |
+| `si_variants_lambda` | S3, S5 | 19 (close 9, identical 10) | reproduced | 124 |
+| `si_teachers` | S4, Table S4 (A values) | 3 (close 2, identical 1) | reproduced | 34 |
+| `si_celltype_withheld` | S6 | 3 (close 1, identical 2) | reproduced | 25 |
+| `si_bad_teacher` | S7 | 7 (close 3, identical 4) | reproduced | 21 |
+| `si_batch` | S8, S9 | 11 (close 3, identical 8) | reproduced | 33 |
+| `tab_variant_selection` | Table S7 | 6 (identical 6) | reproduced | 10 |
+| `tab_variability_spread` | Table S4 (B) | 5 (close 2, identical 3) | reproduced | 33 |
+| `tab_labelfree_selection` | Table S6 | 4 (identical 4) | reproduced | 4 |
+| `tab_variability_loso` | Table S4 (A) | 1 (new 1) | reproduced (new text output (values printed before); matches Table S4 (A)) | 22 |
+| `num_seed_wins` | quoted number: ECLARE from seeds of one source vs KD-CLIP | 1 (new 1) | reproduced (new text output; matches the quoted number) | 11 |
+| `fig3a_umap` | Fig. 3A (coordinates) | 1 (equal 1) | reproduced | 57 |
+| `fig3a` | Fig. 3A | 2 (close 1, identical 1) | reproduced | 31 |
+| `fig3_runs_eval` | Fig. 3B-3D (run-level evidence, consensus) | 3 (identical 3) | reproduced | 901 |
+| `fig3_runs_summary` | Fig. 3B-3D (numbers) | 7 (close 1, identical 6) | reproduced | 72 |
+| `fig3b` | Fig. 3B | 3 (close 1, identical 2) | reproduced | 99 |
+| `fig3c` | Fig. 3C | 4 (close 1, equal 2, identical 1) | reproduced (genes within enrichment cells listed in another order (set order)) | 67 |
+| `fig3d` | Fig. 3D | 6 (close 2, identical 4) | reproduced | 23 |
+| `si_modules` | S12 | 6 (close 2, identical 4) | reproduced | 35 |
+| `fig3e` | Fig. 3E | 4 (close 2, identical 2) | reproduced | 43 |
+| `tab_network` | Table S9 (CSV) | 2 (identical 2) | reproduced | 6 |
+| `si_enrichr` | S10 | 3 (close 1, identical 2) | reproduced | 73 |
+| `si_great_prep` | S11 (inputs) | 17 (identical 17) | reproduced | 59 |
+| `si_great_r` | S11 (rGREAT) | 0 (no files written) | reproduced (skips groups whose GREAT tables exist (they are deposited)) | 309 |
+| `si_great` | S11 | 5 (close 2, identical 3) | reproduced | 60 |
+| `si_grn_robustness` | S13 | 4 (close 1, identical 3) | reproduced | 20 |
+| `si_paired_validation` | S14 | 3 (close 1, identical 2) | reproduced | 18 |
+| `fig4_values` | Fig. 4B, 4C (values) | 2 (close 1, equal 1) | reproduced | 33 |
+| `fig4ad` | Fig. 4A, 4D | 5 (close 2, identical 3) | reproduced | 35 |
+| `fig4bc` | Fig. 4B, 4C | 30 (close 13, identical 17) | reproduced | 33 |
+| `si_dev_latents` | S15 | 3 (close 1, identical 2) | reproduced | 44 |
+| `si_dev_ages` | S17 | 2 (close 1, identical 1) | reproduced | 26 |
+| `fig5_main` | Fig. 5B, 5E, 5G, cluster tests, tier 3 | 24 (close 11, equal 1, identical 12) | reproduced | 383 |
+| `fig5_tiers` | Fig. 5 tiers 1-2 (donor-level) | 9 (close 1, identical 8) | reproduced | 394 |
+| `fig5c` | Fig. 5C | 3 (close 1, identical 2) | reproduced | 31 |
+| `fig5d_female` | Fig. 5D | 2 (close 1, identical 1) | reproduced | 7 |
+| `fig5d_male` | S21A | 2 (close 1, identical 1) | reproduced | 6 |
+| `fig5eg` | Fig. 5E, 5G (final panel sizes) | 14 (close 6, equal 1, identical 7) | reproduced | 349 |
+| `fig5f` | Fig. 5F (title of the stored SVG) | 1 (identical 1) | reproduced | 1 |
+| `si_devmdd_densities` | S19-S20 | 3 (close 1, identical 2) | reproduced | 33 |
+| `si_devmdd_stats` | S22, S23 (inputs) | 8 (identical 8) | reproduced | 1390 |
+| `si_donor_estimates` | S22 | 3 (close 1, identical 2) | reproduced | 12 |
+| `si_age_references` | S23 | 4 (close 1, identical 3) | reproduced | 14 |
+| `tab_cluster_tests` | Table S10 | 1 (identical 1) | reproduced | 5 |
 
 "identical" = byte-identical; "equal" = same values (e.g. rows in another order, gzip header timestamp, genes listed in another
 order within a cell); "close" = floating-point differences within tolerance, or a PDF that renders identically but differs in
@@ -57,7 +105,13 @@ students): the Fig. 3 students (`downstream/harness_students/P0lB/MDD/<seed>/stu
 
 Retraining one model per family, in the manuscript environment on the same GPU model (NVIDIA RTX 2080 Ti):
 
-TIER2_TABLE
+| Model | Command | Result |
+|---|---|---|
+| Fig. 2 ECLARE student (DLPFC_Anderson, replicate 0) | harness `students/student_native.py` (settings of the stored leaf) | embeddings of the 5,000 evaluation nuclei bit-identical to the stored leaf |
+| same | library `eclare.train_student(..., **RECOMMENDED_STUDENT, teacher_weights=<LOSO>)` | bit-identical to the stored leaf (alignment-loss scale 0.06711870893644288, 1-FOSCTTM 0.9291) |
+| Fig. 3 student P0lB, seed 0 (MDD, all non-evaluation nuclei, 4 epochs) | `student_native.py ... --mdd_pool all --epochs 4 --student_seed 0` | embeddings and weights bit-identical |
+| Fig. 4 student `dvclnl1` (seed 1; Fig. 4A, 4D) | `train_student.sh dvclnl1 ... --seed 1 --legacy_train_mode_validation` | weights identical |
+| Fig. 5 KD-CLIP student `dmLw01e8s0` | `train_student.sh dmLw01e8s0 ... --seed 0 --en_lineage_only --legacy_train_mode_validation` | weights identical |
 
 ## Building the tutorial dataset and the bundle
 

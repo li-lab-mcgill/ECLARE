@@ -62,8 +62,9 @@ prefrontal cortex:
 
 [`reproducibility/`](reproducibility/README.md) maps every figure panel, supplementary figure and table of the revised manuscript
 to the script and command that produce it, and regenerates them from the deposited intermediate files
-(`python reproducibility/run_tier1.py --all`). The models can be retrained with the documented drivers; the library function
-`eclare.train_student` reproduces a stored Fig. 2 student (DLPFC_Anderson, replicate 0) bit for bit in the manuscript environment.
+(`python reproducibility/run_tier1.py --all`; all 47 steps verified against the stored results). The models can be retrained with the
+documented drivers: in the manuscript environment, retraining one model per figure family gave the stored models exactly, and the
+library function `eclare.train_student` reproduces a stored Fig. 2 student bit for bit.
 
 ## Repository layout
 

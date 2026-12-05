@@ -5,7 +5,6 @@ Run from an environment with eclare-sc[tutorials] installed; the kernel defaults
 import argparse, os, subprocess, sys, time
 import nbformat
 from nbclient import NotebookClient
-from jupyter_client.kernelspec import KernelSpecManager
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser()
@@ -13,9 +12,13 @@ ap.add_argument('names', nargs='*')
 ap.add_argument('--kernel', default='eclare-tutorials')
 ap.add_argument('--timeout', type=int, default=7200)
 a = ap.parse_args()
-if a.kernel == 'eclare-tutorials' and a.kernel not in KernelSpecManager().find_kernel_specs():
-    subprocess.run([sys.executable, '-m', 'ipykernel', 'install', '--sys-prefix', '--name', a.kernel,
-                    '--display-name', 'Python (eclare tutorials)'], check=True)
+if a.kernel == 'eclare-tutorials':  # kernel = this interpreter, via a kernel spec in a temporary JUPYTER_PATH entry (takes precedence)
+    import json, tempfile
+    kdir = os.path.join(tempfile.mkdtemp(prefix='eclare_kernels_'), 'kernels', a.kernel)
+    os.makedirs(kdir)
+    json.dump({'argv': [sys.executable, '-m', 'ipykernel_launcher', '-f', '{connection_file}'],
+               'display_name': 'Python (eclare tutorials)', 'language': 'python'}, open(os.path.join(kdir, 'kernel.json'), 'w'))
+    os.environ['JUPYTER_PATH'] = os.path.dirname(os.path.dirname(kdir)) + os.pathsep + os.environ.get('JUPYTER_PATH', '')
 names = a.names or sorted(f[:-6] for f in os.listdir(HERE) if f.endswith('.ipynb'))
 for n in names:
     path = os.path.join(HERE, n + '.ipynb')

@@ -5,12 +5,11 @@ public datasets onwards. Commands are given as run for the manuscript; run them 
 environment (`envs/manuscript/`), with `OUTPATH`, `DATAPATH` (and for the harness `ZS_INPUTS`, default `$OUTPATH/zeroshot_inputs`)
 set. GPU jobs ran on NVIDIA RTX 2080 Ti cards. Several steps take hours to days on 8 GPUs.
 
-**Determinism.** The benchmark harness (`scripts/benchmark_zeroshot/`) is seeded and deterministic: re-running a stored Fig. 2
-student leaf gave bit-identical embeddings, and `eclare.train_student` (the library) reproduces it bit for bit (see the
-verification table in `README.md`). The original package scripts (`scripts/eclare_scripts/eclare_run.py`) are seeded but use
-GPU operations that are not guaranteed to be deterministic; their retrains are expected to be close, not identical. SEACells
-partitions are seeded but not bit-reproducible, so the GRN analyses of Fig. 3 should be re-run from the deposited SEACells
-outputs to reproduce the exact numbers.
+**Determinism.** Retraining one model per figure family in the manuscript environment, on the same GPU model (NVIDIA RTX 2080 Ti),
+gave the stored models exactly: bit-identical embeddings and weights for the Fig. 2 and Fig. 3 harness students (and for the library
+function `eclare.train_student`), and identical weights for the Fig. 4 and Fig. 5 package students (with the legacy options below).
+Other GPUs, CUDA or library versions give numerically close, not identical, models. SEACells partitions are seeded but not
+bit-reproducible, so the GRN analyses of Fig. 3 should be re-run from the deposited SEACells outputs to reproduce the exact numbers.
 
 **Options that reproduce the original code.** Defaults of the library were corrected for the release; pass these flags to
 reproduce models trained with the earlier code:
