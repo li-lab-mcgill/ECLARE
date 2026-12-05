@@ -86,6 +86,7 @@ if __name__ == '__main__':
     parser.add_argument('--id', required=True)
     args = parser.parse_args()
     bench = os.path.join(OUTPATH, f'zeroshot_benchmark_{args.id}')
+    os.makedirs(bench, exist_ok=True)
 
     rows, rt = [], []
     for m in MAIN + SI:

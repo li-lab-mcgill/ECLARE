@@ -85,6 +85,7 @@ if __name__ == '__main__':
     parser.add_argument('--zeroshot_id', default='06084010')
     args = parser.parse_args()
     bench = os.path.join(OUTPATH, f'native_benchmark_{args.id}')
+    os.makedirs(bench, exist_ok=True)
 
     rows, rt = [], []
     for m in METHODS:
