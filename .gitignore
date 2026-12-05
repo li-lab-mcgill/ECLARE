@@ -61,3 +61,7 @@ MCB_bash_scripts/
 *slurm.sh
 scripts/misc/
 REPO_POLISH_STATUS.md
+
+# tutorial run artefacts
+tutorials/tutorial_outputs/
+tutorials/eclare_tutorial_data/
