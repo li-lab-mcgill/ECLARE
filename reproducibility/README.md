@@ -35,7 +35,8 @@ original: tables numerically (relative tolerance 1e-9), figures by rasterising t
 
 1. **Per step, against the original output folder** (table below; the input files each step reads were traced with `strace` to
    define the bundle).
-2. **End to end, from the bundle alone, with the release code:** all 47 steps ran in order without error (56 min) and wrote 246
+2. **End to end, from the bundle alone, with the release code** (original output, data and archive folders hidden inside the
+   sandbox, so nothing outside the bundle could be read): all 47 steps ran in order without error (52 min) and wrote 246
    files that exist in the original output folder: 163 byte-identical, 5 equal, 78 within tolerance. The remaining 4 differ only by
    the absolute run-folder paths recorded in the two benchmark runtime tables and by the wording of two benchmark summary files
    (internal notes removed from the code).
