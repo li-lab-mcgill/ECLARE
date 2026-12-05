@@ -29,9 +29,9 @@ si_great_r	S11 (rGREAT)	scripts/downstream	$RSCRIPT mdd_great.R $OUTPATH/downstr
 si_great	S11	scripts/downstream	$PY mdd_great_hmagma.py --stage plot --arm consh4c	
 si_grn_robustness	S13	scripts/downstream	$PY fig3e_robustness.py --arms H4B0 H4B1 H4B2 H4B3 H4B4 --hubs JUND JUNB EGR1 --qs 95 97.5 99 99.5 99.9 --ks 1 2 3 4 5 --also ASCL1 --rec_q 99.9 --mark 99.9 5 1 --colour worst --k3_out '' --suffix _H4B	
 si_paired_validation	S14	scripts/downstream	$PY supfig_paired_validation.py	downstream/paired_grn/supfig_paired_validation.pdf
-fig4_values	Fig. 4B, 4C (values)	scripts/downstream	$PY fig4_consensus.py	downstream/dev_velmeshev/consensus/fig4bc_values.csv
+fig4_values	Fig. 4B, 4C (values)	scripts/downstream	$PY fig4_consensus.py	downstream/dev_velmeshev/consensus/summary.csv;downstream/dev_velmeshev/consensus/metrics.csv
 fig4ad	Fig. 4A, 4D	scripts/downstream	$PY fig4ad_final.py --seed 1	
-fig4bc	Fig. 4B, 4C	scripts/downstream	$PY fig4c_final.py	
+fig4bc	Fig. 4B, 4C	scripts/downstream	$PY fig4c_final.py	downstream/dev_velmeshev/consensus/fig4b_final.pdf;downstream/dev_velmeshev/consensus/fig4c_final.pdf
 si_dev_latents	S15	scripts/downstream	$PY supfig_dev_rebuild.py --latents	downstream/si_rebuild/supfig_dev_latents.pdf;downstream/si_rebuild/dev_latents_dpt_check.csv
 si_dev_ages	S17	scripts/downstream	$PY supfig_dev_rebuild.py --ages	downstream/si_rebuild/supfig_dev_age_densities.pdf
 fig5_main	Fig. 5B, 5E, 5G, cluster tests, tier 3	scripts/downstream	$PY fig5_final.py --arm Lw01e8s0_off --cluster joint --res 0.1128 --no_stamp	downstream/dev_mdd/branch/fig5_final/Lw01e8s0_off/joint9_r0.113/cluster_tests.csv

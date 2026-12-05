@@ -110,6 +110,7 @@ Retraining one model per family, in the manuscript environment on the same GPU m
 | Fig. 2 ECLARE student (DLPFC_Anderson, replicate 0) | harness `students/student_native.py` (settings of the stored leaf) | embeddings of the 5,000 evaluation nuclei bit-identical to the stored leaf |
 | same | library `eclare.train_student(..., **RECOMMENDED_STUDENT, teacher_weights=<LOSO>)` | bit-identical to the stored leaf (alignment-loss scale 0.06711870893644288, 1-FOSCTTM 0.9291) |
 | Fig. 3 student P0lB, seed 0 (MDD, all non-evaluation nuclei, 4 epochs) | `student_native.py ... --mdd_pool all --epochs 4 --student_seed 0` | embeddings and weights bit-identical |
+| Fig. 2 ECLARE student, modern environment (Python 3.11, PyTorch 2.14 with CUDA 12.6, NumPy 2.4, anndata 0.12) | library `eclare.train_student`, same settings | not bit-identical (different library versions), same quality: 1-FOSCTTM 0.9294 vs 0.9291 stored, modality mixing 0.420 vs 0.403 |
 | Fig. 4 student `dvclnl1` (seed 1; Fig. 4A, 4D) | `train_student.sh dvclnl1 ... --seed 1 --legacy_train_mode_validation` | weights identical |
 | Fig. 5 KD-CLIP student `dmLw01e8s0` | `train_student.sh dmLw01e8s0 ... --seed 0 --en_lineage_only --legacy_train_mode_validation` | weights identical |
 
