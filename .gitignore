@@ -29,6 +29,7 @@ magma_*/
 slurm-*.out
 *.log
 *.tmp
+.nfs*
 *.zip
 *.npz
 *.npy
