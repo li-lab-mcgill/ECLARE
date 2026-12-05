@@ -1,6 +1,10 @@
 site_name: ECLARE
 site_description: Multi-teacher contrastive learning via ensemble distillation for diagonal integration of single-cell multi-omic data
 repo_url: https://github.com/li-lab-mcgill/ECLARE
+exclude_docs: |
+  tutorials/src/
+  tutorials/*.py
+  tutorials/README.md
 theme:
   name: material
   features: [navigation.sections, content.code.copy]
