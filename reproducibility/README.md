@@ -4,7 +4,7 @@ Two levels:
 
 * **Tier 1 — figures, tables and quoted numbers from deposited intermediate files.** `run_tier1.py` runs the 47 steps of
   [`tier1/steps.tsv`](tier1/steps.tsv). Each step is one command of the analysis scripts, with the arguments that produced the
-  final display item. It runs on a workstation in about two hours (CPU only).
+  final display item. From the bundle, all steps run in about one hour on a workstation (CPU, 8 threads).
 * **Tier 2 — retraining and upstream analyses.** [`tier2.md`](tier2.md) lists the commands that produced the intermediate files,
   from the public datasets onwards (benchmarks, teachers, students, GRN runs, developmental models).
 
@@ -13,8 +13,9 @@ Two levels:
 1. Install the manuscript environment ([`envs/manuscript/`](../envs/README.md)) and this repository (`pip install -e . --no-deps`).
    The GREAT step also needs the `rgreat_env` R environment (`envs/baselines/rgreat_env.yml`).
 2. Download the reproducibility bundle from Zenodo ("ECLARE reproducibility bundle", see the Key Resources Table of the article)
-   and unpack it. Its `outputs/` folder has the layout of the original output folder; `MANIFEST.tsv` lists every file with its size
-   and SHA-256 checksum, and the first step that reads it.
+   and unpack it (31 GiB). Its `outputs/` folder has the layout of the original output folder and `data/` holds the processed
+   public data files that some steps read (gene-set files, GENCODE annotation, MDD and Cortex_Velmeshev matrices); `MANIFEST.tsv`
+   lists every file with its size, SHA-256 checksum and role (with the first step that reads it).
 3. Run
 
    ```bash
@@ -28,9 +29,16 @@ Two levels:
 
 ### Verification
 
-Every step was re-run in a copy-on-write sandbox (the original files could not be modified), and the files it wrote were compared
-with the originals: tables numerically (relative tolerance 1e-9), figures by rasterising them (mean absolute pixel difference
-≤ 0.5 on a 0–255 scale) and by their text.
+Two checks, both in a copy-on-write sandbox (the original files could not be modified), comparing every file a step wrote with the
+original: tables numerically (relative tolerance 1e-9), figures by rasterising them (mean absolute pixel difference ≤ 0.5 on a
+0–255 scale) and by their text.
+
+1. **Per step, against the original output folder** (table below; the input files each step reads were traced with `strace` to
+   define the bundle).
+2. **End to end, from the bundle alone, with the release code:** all 47 steps ran in order without error (56 min) and wrote 246
+   files that exist in the original output folder: 163 byte-identical, 5 equal, 78 within tolerance. The remaining 4 differ only by
+   the absolute run-folder paths recorded in the two benchmark runtime tables and by the wording of two benchmark summary files
+   (internal notes removed from the code).
 
 | Step | Items | Files compared | Result | Time (s) |
 |---|---|---|---|---|
