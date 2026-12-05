@@ -215,6 +215,8 @@ def dense_rows(X, idx, device):
     ``torch.from_numpy(X[idx].toarray())`` and faster for large batches)."""
     import torch
     s = sp.csr_matrix(X[idx], dtype=np.float32)
-    t = torch.sparse_csr_tensor(torch.from_numpy(s.indptr).long(), torch.from_numpy(s.indices).long(), torch.from_numpy(s.data),
-                                size=s.shape)
+    with warnings.catch_warnings():  # torch notes that sparse CSR support is in beta; only densification is used here
+        warnings.filterwarnings('ignore', message='Sparse CSR tensor support is in beta')
+        t = torch.sparse_csr_tensor(torch.from_numpy(s.indptr).long(), torch.from_numpy(s.indices).long(), torch.from_numpy(s.data),
+                                    size=s.shape)
     return t.to(device).to_dense()

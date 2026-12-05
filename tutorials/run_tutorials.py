@@ -25,6 +25,9 @@ for n in names:
     nb = nbformat.read(path, as_version=4)
     t0 = time.time()
     NotebookClient(nb, timeout=a.timeout, kernel_name=a.kernel, resources={'metadata': {'path': HERE}}).execute()
+    for c in nb.cells:  # warnings on stderr carry local paths: not kept in the committed notebooks
+        if c.cell_type == 'code':
+            c.outputs = [o for o in c.outputs if not (o.output_type == 'stream' and o.name == 'stderr')]
     nb.metadata['kernelspec'] = {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'}  # portable metadata
     nbformat.write(nb, path)
     print(f'{n}: executed in {time.time() - t0:.0f} s', flush=True)
