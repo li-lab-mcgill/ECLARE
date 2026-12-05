@@ -3,6 +3,8 @@ site_description: Multi-teacher contrastive learning via ensemble distillation f
 repo_url: https://github.com/li-lab-mcgill/ECLARE
 exclude_docs: |
   tutorials/src/
+  tutorials/tutorial_outputs/
+  __pycache__/
   tutorials/*.py
   tutorials/README.md
 theme:
