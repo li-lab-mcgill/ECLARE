@@ -18,6 +18,7 @@ dist/
 .ipynb_checkpoints/
 .venv*/
 site/
+.cache/
 
 # --- experiment tracking, caches, large artifacts (outputs live outside the repo, see reproducibility/README.md) ---
 mlruns
