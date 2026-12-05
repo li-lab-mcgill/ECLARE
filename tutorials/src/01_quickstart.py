@@ -132,6 +132,9 @@ for k, (zr, za) in results.items():
 pd.DataFrame(rows).set_index('model').round(3)
 
 # %% [markdown]
+# The student pairs nuclei about as well as the better of the two teachers applied directly to the target, mixes the two modalities at least as well, and preserves cell types better (label transfer). Which teacher is better is not known in advance on truly unpaired data; combining them removes that choice.
+
+# %% [markdown]
 # ## 6. Visualise the joint embedding
 
 # %%
