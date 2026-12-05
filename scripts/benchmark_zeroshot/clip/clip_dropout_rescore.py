@@ -1,7 +1,6 @@
 """
 Re-embeds the target evaluation nuclei of saved CLIP teachers (clip_zs.py --save_teacher) with dropout active at inference (p = 0.3,
-seeded as student_native.py: seed = replicate, + 17 * modality), to compare CLIP with the students under the same protocol (user request
-2026-11-09). Writes <outroot>/<target>/<source>/<rep>/latents_target_eval.npz (paired targets), scored with evaluate_latents.py --native.
+seeded as student_native.py: seed = replicate, + 17 * modality), to compare CLIP with the students under the same protocol. Writes <outroot>/<target>/<source>/<rep>/latents_target_eval.npz (paired targets), scored with evaluate_latents.py --native.
   python clip_dropout_rescore.py --teacher_dir <clip_teacher_nat<ID>> --outroot <clip_dropout_nat<ID>>
 """
 import os, sys

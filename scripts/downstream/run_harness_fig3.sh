@@ -1,5 +1,5 @@
 #!/bin/bash
-## Fig. 3 with harness students (user request 2026-11-24: no separate package students for the downstream figures).
+## Fig. 3 with harness students (no separate package students for the downstream figures).
 ## MDD students = the Fig. 2c harness model (P0: no dropout, modality MMD 10, consensus OT on raw teacher similarities; harness teachers
 ## clip_teacher_nat08111004 rep 0, rep-0 split), five student seeds (seed 0 = the Fig. 2c rep-0 leaf, reproduced bit for bit), saved with
 ## --save_model; every MDD nucleus embedded (harness_student.py); female ExN GRN arms (mdd_grn.py --stages pair):
@@ -7,10 +7,10 @@
 ## then the Fig. 3e substitute network per set, against the package arms N4l0-4 (current Fig. 3e) and N4c0-4.
 ## usage: bash run_harness_fig3.sh <gpu> [<gpu> ...]      log: $OUTPATH/downstream/harness_students/run_fig3.log
 HERE=$(cd "$(dirname "$0")" && pwd); BENCH=$(dirname $HERE)/benchmark_zeroshot
-export OUTPATH=/home/mcb/users/dmannk/scMultiCLIP/outputs ZS_INPUTS=/home/mcb/users/dmannk/scMultiCLIP/outputs/zeroshot_inputs
-export DATAPATH=/home/mcb/users/dmannk/scMultiCLIP/data PYTHONNOUSERSITE=1 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4
+export OUTPATH=${OUTPATH:?set OUTPATH} ZS_INPUTS=${ZS_INPUTS:-$OUTPATH/zeroshot_inputs}
+export DATAPATH=${DATAPATH:?set DATAPATH} PYTHONNOUSERSITE=1 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4
 export MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
-PY=$HOME/.conda/envs/eclare_env/bin/python
+PY=python
 HS=$OUTPATH/downstream/harness_students; LOG=$HS/run_fig3.log; GRN=$OUTPATH/downstream/mdd_grn
 GPUS=("$@")
 COMMON="--target MDD --rep 0 --teacher_dir $OUTPATH/clip_teacher_nat08111004 --dropout_p 0 --mmd_weight 10 --mmd_sigmas 0.02 0.05 0.1 0.2 0.35

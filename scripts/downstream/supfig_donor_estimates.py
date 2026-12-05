@@ -1,5 +1,5 @@
 """
-Supplementary figure for R1.6a (2026-12-03): exploratory donor-level estimates behind Fig. 5e (ordinal pseudotime) and Fig. 5g (EGR1
+Supplementary figure for donor-level inference : exploratory donor-level estimates behind Fig. 5e (ordinal pseudotime) and Fig. 5g (EGR1
 eRegulon cell score) on the publication clusters (fig5_final/Lw01e8s0_off/joint9_r0.113, root + 4 + 4). Redraw of the published-cluster
 version (tiered_inference.donor_figure -> stats/tiers/donors_fig5{e,g}_*.png) from the tier files written by fig5_final_tiers.py; nothing is
 recomputed (the primary tier-3 LMM is main Fig. 5d and is not repeated here).
@@ -26,7 +26,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from scipy.stats import t as tdist
 
-DIR = os.path.join(os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs'), 'downstream', 'dev_mdd', 'branch',
+DIR = os.path.join(os.environ['OUTPATH'], 'downstream', 'dev_mdd', 'branch',
                    'fig5_final', 'Lw01e8s0_off', 'joint9_r0.113')
 COL = {0: '#5b8fd6', 1: '#e7738a'}            # control, case (as Fig. 5e/5g)
 SEXCOL = {'female': 'black', 'male': '#8a877f'}  # as Fig. 5d

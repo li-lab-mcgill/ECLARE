@@ -1,5 +1,5 @@
 """
-R2.7 part A (revisit, 2026-12-04): permutation null for the agreement between ECLARE-paired MDD link statistics and genuinely paired
+paired-data validation (revisit, 2026-12-04): permutation null for the agreement between ECLARE-paired MDD link statistics and genuinely paired
 DLPFC link statistics (supfig_paired_validation.py, part A).
 
 The five random-pairing arms C0-C4 of mdd_grn.py give only five null values. Under random pairing every RNA nucleus of a unit is kept
@@ -225,7 +225,7 @@ def stage_null(n_perm, base_seed):
     S = pd.DataFrame(S)
     S.to_csv(os.path.join(OUT, 'summary.csv'), index=False)
     with open(os.path.join(OUT, 'summary.md'), 'w') as f:
-        f.write(f'# R2.7 part A permutation null ({n_perm} x 5 partitions = {len(null) // (3 * len(TARGETS))} null pairings per scope)\n\n')
+        f.write(f'# paired-data validation permutation null ({n_perm} x 5 partitions = {len(null) // (3 * len(TARGETS))} null pairings per scope)\n\n')
         f.write(S.round(4).to_markdown(index=False))
     log('done')
     print(S[S.set == 'ECLARE'].round(4).to_string())

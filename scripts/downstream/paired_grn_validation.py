@@ -1,5 +1,5 @@
 """
-R2.7: are the peak-gene links used by the ECLARE GRN analysis reproduced with genuinely paired multiome data?
+paired-data validation: are the peak-gene links used by the ECLARE GRN analysis reproduced with genuinely paired multiome data?
 
 Setting: public paired DLPFC multiomes (DLPFC_Anderson, DLPFC_Ma) used as held-out targets. The ECLARE students
 (run_paired_students.sh) are trained with the 3 other brain datasets as teachers and never see the pairing. For each major

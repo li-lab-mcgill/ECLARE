@@ -29,7 +29,7 @@ from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
 from matplotlib.lines import Line2D
 
 plt.rcParams.update({'pdf.fonttype': 42})
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 SUB = os.path.join(OUTPATH, 'downstream', 'mdd_grn', 'fig3e_substitute')
 TITLES = {'original': 'Original pairings', 'argmax': 'Argmax OT', 'consensus': 'Consensus OT', 'loso': 'Consensus OT, LOSO weights',
           'cleancons': 'Dropout + clean MMD, consensus OT', 'cleanloso': 'Dropout + clean MMD, LOSO consensus OT'}

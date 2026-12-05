@@ -1,5 +1,5 @@
 """
-How much do the LOSO weights change the alignment target? (user request 2026-11-25) On the target's evaluation nuclei, random 800 x 800
+How much do the LOSO weights change the alignment target?  On the target's evaluation nuclei, random 800 x 800
 RNA x ATAC batches (10 per target x rep; RNA and ATAC drawn independently, as in training), one OT matching on the consensus of raw teacher
 cosines with uniform vs LOSO weights (as the student rule): share of RNA nuclei whose matched ATAC nucleus differs. Reference scales: two
 single teachers' matchings (mean over teacher pairs), and uniform vs one teacher removed.
@@ -13,7 +13,7 @@ import pandas as pd
 import torch
 from ot import solve as ot_solve
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 TEACH = os.path.join(OUTPATH, 'clip_teacher_nat08111004'); WD = os.path.join(OUTPATH, 'student_regime', 'ensemble_diag')
 D = ['DLPFC_Anderson', 'Midbrain_Adams', 'DLPFC_Ma', 'PFC_Zhu']
 

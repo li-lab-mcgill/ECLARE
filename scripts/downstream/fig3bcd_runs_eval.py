@@ -1,5 +1,5 @@
 """
-Fig. 3b-3d evidence across sc-compReg runs (2026-12-02, user request): how reproducible are the MDD-DN (and other gene-set) results of
+Fig. 3b-3d evidence across sc-compReg runs: how reproducible are the MDD-DN (and other gene-set) results of
 Fig. 3b (enrichment per sex x cell type), 3c (two-step enrichment of the pooled MDD-DN genes) and 3d (module scores of complete gene
 sets, SEACells as units) across independent runs of the pairing / SEACell / sc-compReg pipeline.
 

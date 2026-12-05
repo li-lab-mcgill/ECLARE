@@ -1,5 +1,5 @@
 """
-Supplementary figure for R2.1 / R3.3 (Theme D, 2026-12-03): a cell type missing from the teachers' paired data, from the target, or from
+Supplementary figure for composition mismatch (composition mismatch, 2026-12-03): a cell type missing from the teachers' paired data, from the target, or from
 one target modality. Microglia and other immune nuclei (2.7-10% of nuclei) are the withheld type. No titles or statistics stamps (the
 numbers go to the caption and to the CSV written next to the figure).
   (a) CLIP teachers (zero-shot on the target's 5,000 held-out evaluation nuclei): one teacher trained with vs without microglia, and the

@@ -1,11 +1,11 @@
 #!/bin/bash
-# Auto-evaluation for the Fig. 5 branch search (2026-11-30): every minute, finished students listed in $WATCH (one job name per line,
+# Auto-evaluation for the Fig. 5 branch search : every minute, finished students listed in $WATCH (one job name per line,
 # e.g. dmLw003e6s0; '#' = comment; lines can be appended while it runs) that have no fig5_branch.py result yet are evaluated in one batch,
 # arms <job without 'dm'>_off (eval mode) and _on (one dropout draw, seed 0) [+ MODES, e.g. MODES="mc8"]. Exits after IDLE minutes without
 # new work once no tmux session fig5_q* is left.
 #   bash run_fig5_branch_auto.sh   (in tmux) ; logs $OUTPATH/downstream/dev_mdd/branch/auto_<n>.log
 cd "$(dirname "$0")"
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}
+export OUTPATH=${OUTPATH:?set OUTPATH}
 B=$OUTPATH/downstream/dev_mdd/branch
 WATCH=${WATCH:-$B/watch.txt}
 MODES=(off on ${MODES:-})

@@ -1,5 +1,5 @@
 """
-Theme H (R1.m1, R2.6): batch-effect metrics of every embedding of the native-protocol targets, with scib-metrics (Luecken et al. 2022;
+batch effects: batch-effect metrics of every embedding of the native-protocol targets, with scib-metrics (Luecken et al. 2022;
 scib-metrics 0.5.1 Benchmarker, no min-max scaling), within each modality (the batch effects of interest are within-modality donor /
 technical effects; modality mixing is reported separately), on the same evaluation nuclei for every method.
   batch removal   Silhouette batch (per cell type, 1 - |ASW|), iLISI (graph, scaled), kBET (per cell type), Graph connectivity,
@@ -28,7 +28,7 @@ BENCH = os.path.dirname(HERE)
 sys.path.insert(0, BENCH)
 os.environ.setdefault('JAX_PLATFORMS', 'cpu')
 from io_utils import native_splits, raw_path, OUTPATH, DATASETS, SourceFittedPCA, SourceFittedLSI, batch_labels, INPUTS_DIR
-sys.path.insert(0, os.environ.get('HARMONY_LIB', '/home/mcb/users/dmannk/scMultiCLIP/outputs/zeroshot_setup/pylib_harmony'))
+sys.path.insert(0, os.environ.get('HARMONY_LIB', os.path.join(os.environ['OUTPATH'], 'zeroshot_setup/pylib_harmony')))
 
 import numpy as np
 import pandas as pd
@@ -44,14 +44,14 @@ SR = os.path.join(OUTPATH, 'student_regime')
 NEW = 'p0+mmd10+mid'
 CONS = NEW + '+otfused+fraw'
 LOSO = CONS + '+wloso'
-## clean-pass family (2026-11-16): dropout 0.3 in training, modality MMD on a dropout-free pass, eval-mode inference
+## clean-pass family : dropout 0.3 in training, modality MMD on a dropout-free pass, eval-mode inference
 CLEAN = 'clean+mmd10+mid'
 CCONS = CLEAN + '+otfused+fraw'
 CLOSO = CCONS + '+wloso'
 BB = os.path.join(OUTPATH, 'batch_benchmark')
 BASELINES = [('GLUE', 'glue', 'none'), ('multiVI', 'multivi', 'ref'), ('Cobolt', 'cobolt', 'ref'), ('Seurat bridge', 'seurat_bridge', 'ref'),
              ('scJoint (label-supervised)', 'scjoint', 'none'), ('scDART', 'scdart', 'none'), ('scCross', 'sccross', 'none')]
-## batch-aware runs (methods with their own batch correction; Theme H)
+## batch-aware runs (methods with their own batch correction; batch effects)
 BATCH_AWARE = [('GLUE + batch (use_batch)', 'glue_batch', 'none'), ('multiVI + batch covariate', 'multivi_batch', 'ref'),
                ('Harmony (RNA + gene activity; modality + batch)', 'harmony_ga', 'none'),
                ('Harmony (RNA + gene activity; modality only)', 'harmony_ga_mod', 'none')]

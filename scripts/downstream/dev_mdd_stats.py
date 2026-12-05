@@ -1,5 +1,5 @@
 """
-R1.6a / R1.6b: donor-aware statistics for the Fig. 5e case-control difference in ordinal pseudotime, and checks that do
+donor-level inference / orthogonal validation: donor-aware statistics for the Fig. 5e case-control difference in ordinal pseudotime, and checks that do
 not rely on the developmental reference.
 
 Fig. 5e (published, scripts/developmental_post_hoc.py): for each Leiden cluster of a branch (L23, L46), the case - control
@@ -21,7 +21,7 @@ Effect = case - control difference in ordinal pseudotime units (histogram-matche
 Hedges' g on donor means; ICC and design effect of the nucleus-level analysis.
 Cluster level (exploratory, Fig. 5e annotations): per cluster, LMM pt ~ case + (1 | donor); BH over all clusters.
 
-R1.6b checks:
+orthogonal validation checks:
   age    donor-mean ordinal pseudotime vs chronological age (all donors; controls only)
   aging  adult aging gene signatures of Brain.GMT, scored per nucleus on all MDD ExN nuclei (exact sex), donor means:
          score ~ age (does the signature track age in this cohort), score ~ case + age + PMI + pH (per sex),
@@ -240,7 +240,7 @@ def cluster_tests(o):
     return res
 
 
-## ----------------------------------------------------------------------------------------------- R1.6b
+## ----------------------------------------------------------------------------------------------- orthogonal validation
 
 def age_check(o):
     rows = []

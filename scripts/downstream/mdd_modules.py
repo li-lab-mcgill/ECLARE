@@ -130,7 +130,7 @@ def run_arms(arms, outpath, out, full_term=False):
 
 
 def consensus_sets(outpath, out, runs, min_frac=0.5):
-    """Consensus leading edge (user decision 2026-12-02): per group and term, the term genes among the sc-compReg target genes of at
+    """Consensus leading edge : per group and term, the term genes among the sc-compReg target genes of at
     least min_frac of the ECLARE runs, kept for groups in which the term is Enrichr-enriched in at least min_frac of the runs."""
     import json
     from collections import Counter

@@ -1,5 +1,5 @@
 """
-Synthetic technical batch effects of increasing strength (Theme H, R2.6: "would batch effects become a major issue in datasets with
+Synthetic technical batch effects of increasing strength (batch effects: "would batch effects become a major issue in datasets with
 substantial technical variation?"), on paired targets, whose true pairing still scores cross-modal matching (1-FOSCTTM).
 Half of the nuclei (random within each donor, so the batch is independent of biology; the same nuclei in both modalities, as one multiome
 library) form batch B1, whose counts are binomially thinned with feature-specific capture probabilities

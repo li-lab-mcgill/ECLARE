@@ -1,5 +1,5 @@
 """
-R1.7 supplementary figure (supfig:grn_robustness; 2026-11-28): robustness of the Fig. 3e network (female ExN; Fig. 2 model = MDD
+GRN analysis supplementary figure (supfig:grn_robustness; 2026-11-28): robustness of the Fig. 3e network (female ExN; Fig. 2 model = MDD
 students ds4los0-4, GRN arms N4l0-4; random pairings C0-C4), built with the fixed rules of fig3e_substitute.build:
   (a) rank of the three largest hubs (EGR1, JUND, ASCL1) over link thresholds (percentile of |r| under random pairing) x the number of
       the five students that must support a link, at three TF fold-change cutoffs

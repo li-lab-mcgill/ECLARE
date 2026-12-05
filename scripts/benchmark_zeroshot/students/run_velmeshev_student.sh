@@ -5,7 +5,7 @@
 ##   run_velmeshev_student.sh <tag> <gpu> <rep> <epochs> [student_native.py arguments, e.g. --mmd_clean | --dropout_p 0]
 ##   leaf: $OUTPATH/student_regime/velmeshev/eclare_<tag>/Cortex_Velmeshev/all/<rep>
 HERE=$(cd "$(dirname "$0")" && pwd); BENCH=$(dirname "$HERE"); DOWN=$(dirname $(dirname "$BENCH"))/scripts/downstream
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs} DATAPATH=/home/mcb/users/dmannk/scMultiCLIP/data PYTHONNOUSERSITE=1 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
+export OUTPATH=${OUTPATH:?set OUTPATH} DATAPATH=${DATAPATH:?set DATAPATH} PYTHONNOUSERSITE=1 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
 export OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 ZS_INPUTS=${ZS_INPUTS:-$OUTPATH/zeroshot_inputs}
 PY=~/.conda/envs/eclare_env/bin/python
 TAG=$1; GPU=$2; REP=$3; EPOCHS=$4; shift 4

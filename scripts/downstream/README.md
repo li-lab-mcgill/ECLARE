@@ -25,13 +25,13 @@ Outputs go to `$OUTPATH/downstream/<analysis>/`.
 
 `--model` / `--students` take `<job dir>:<target>[/<source>]:<replicate>`, e.g. `eclare_mdd_16103846:0` or
 `kd_clip_mdd_07185908:MDD/PFC_Zhu:0` (the folder of `model_uri.txt` under `$OUTPATH`). The encoders are rebuilt from the
-logged weights as an `eclare.models.CLIP` module and embedded with dropout explicitly on (`train()`, seeded) or off (`eval()`).
+logged weights as an `eclare.models.CLIP` module and embedded with dropout explicitly on (`train`, seeded) or off (`eval`).
 
 Published models behind each figure:
 
 | Figure | Student | Teachers | Notes |
 |---|---|---|---|
-| Fig. 3 | `eclare_mdd_16103846` rep 0 (2025-04-16) | `clip_mdd_15093733`: DLPFC_Anderson, DLPFC_Ma, Midbrain_Adams, PFC_Zhu, mouse brain, PBMC | 256 × 2, dropout 0.3, T = 1, λ = 0.1, 10 epochs; embedded with dropout **on** for the pairing |
+| Fig. 3 | `eclare_mdd_16103846` rep 0  | `clip_mdd_15093733`: DLPFC_Anderson, DLPFC_Ma, Midbrain_Adams, PFC_Zhu, mouse brain, PBMC | 256 × 2, dropout 0.3, T = 1, λ = 0.1, 10 epochs; embedded with dropout **on** for the pairing |
 | Fig. 4 | `eclare_cortex_velmeshev_04164533` rep 0 | `clip_cortex_velmeshev_25165730`: PFC_Zhu, PFC_V1_Wang | 256 × 2, dropout 0.3, λ = 0.1, 10 epochs; stored embedding = dropout **off** |
 | Fig. 5 | `kd_clip_mdd_07185908` (PFC_Zhu → MDD) | `clip_mdd_04163347` PFC_Zhu | 64 × 3, dropout 0.3, λ = 0.006, 100 epochs, ExN only; embedded with dropout **on** |
 

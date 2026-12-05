@@ -6,7 +6,7 @@ import argparse
 # Parse command-line arguments
 parser = argparse.ArgumentParser(description='Download files from a URL directory.')
 parser.add_argument('--base_url', type=str, help='The base URL of the directory to download files from.')
-parser.add_argument('--download_dir', type=str, default='/home/dmannk/projects/def-liyue/dmannk/data', help='The directory to save the downloaded files.')
+parser.add_argument('--download_dir', type=str, default=os.environ.get('DATAPATH', '.'), help='The directory to save the downloaded files.')
 args = parser.parse_args()
 
 download_dir_basename = '_'.join(args.base_url.split('/'))

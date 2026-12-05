@@ -1,5 +1,5 @@
 #!/bin/bash
-## Plain vs LOSO consensus OT reappraisal (user request 2026-11-24): fill the gaps of the rule comparison.
+## Plain vs LOSO consensus OT reappraisal : fill the gaps of the rule comparison.
 ##  1. degraded teachers: shuffled pairs (shuf) reps 1-2 on the 4 paired targets and MDD; confidently wrong (ctswap) reps 1-2 on the
 ##     paired targets, reps 0-2 on MDD
 ##  2. LOSO weights with the degraded teacher (ensemble_diagnostics.py --deg) for every (target, rep, degraded source)
@@ -8,10 +8,10 @@
 ##  4. P2 students (dropout + clean-pass MMD): same rules; k = 2 subsets (paired, MDD), k = 3 subsets (MDD), degraded teachers rep 0
 ## Resumable: every stage skips finished leaves. Log: $OUTPATH/student_regime/rule_reappraisal.log
 HERE=$(cd "$(dirname "$0")" && pwd)
-export OUTPATH=/home/mcb/users/dmannk/scMultiCLIP/outputs ZS_INPUTS=/home/mcb/users/dmannk/scMultiCLIP/outputs/zeroshot_inputs
-export DATAPATH=/home/mcb/users/dmannk/scMultiCLIP/data PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4
+export OUTPATH=${OUTPATH:?set OUTPATH} ZS_INPUTS=${ZS_INPUTS:-$OUTPATH/zeroshot_inputs}
+export DATAPATH=${DATAPATH:?set DATAPATH} PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4
 export MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
-PY=$HOME/.conda/envs/eclare_env/bin/python
+PY=python
 GA=(1 2 3 4); GB=(5 7 8 9); GALL="1 2 3 4 5 7 8 9"
 PAIRED="DLPFC_Anderson Midbrain_Adams DLPFC_Ma PFC_Zhu"
 P0=p0+mmd10+mid; P2=clean+mmd10+mid

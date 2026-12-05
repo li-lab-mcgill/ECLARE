@@ -1,7 +1,7 @@
 """
 Summary of the zero-shot benchmark (eclare_env): metrics of every leaf, per-method medians/IQR, transfer gap (held-out source vs target),
 runtime and memory, gate outcomes, and the published Fig. 2a numbers for comparison. Writes into <OUTPATH>/zeroshot_benchmark_<ID>/:
-  metrics_long.csv, runtime_long.csv, summary.md (numbers for EDIT_GUIDE.md / the response letter)
+  metrics_long.csv, runtime_long.csv, summary.md (numbers for  / the response letter)
   python summarize_benchmark.py --id <ID>
 """
 import os
@@ -154,7 +154,7 @@ if __name__ == '__main__':
 
     if len(rtdf):
         cols = [c for c in ['elapsed_min', 'train_min', 'embed_min', 'peak_rss_gb', 'peak_gpu_gb'] if c in rtdf]
-        L += ['## Runtime and memory per run (median over leaves; R3.5)', '', '| method | ' + ' | '.join(cols) + ' |', '|---' * (len(cols) + 1) + '|']
+        L += ['## Runtime and memory per run (median over leaves; scalability)', '', '| method | ' + ' | '.join(cols) + ' |', '|---' * (len(cols) + 1) + '|']
         for m in MAIN + SI:
             r = rtdf[rtdf.method == m]
             if len(r):

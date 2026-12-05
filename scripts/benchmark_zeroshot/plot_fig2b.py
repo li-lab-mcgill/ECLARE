@@ -1,6 +1,6 @@
 """
-Fig. 2b (2026-11-22): ECLARE vs KD-CLIP vs CLIP teacher (zero-shot) on the paired targets (pairing hidden), on a common experimental unit
-(R1.5): one point per target x replicate (4 x 3 = 12 per method). ECLARE = its run on that target-rep (all sources); KD-CLIP and CLIP = mean
+Fig. 2b : ECLARE vs KD-CLIP vs CLIP teacher (zero-shot) on the paired targets (pairing hidden), on a common experimental unit
+(choice of teachers): one point per target x replicate (4 x 3 = 12 per method). ECLARE = its run on that target-rep (all sources); KD-CLIP and CLIP = mean
 over the 3 source datasets of that target-rep, with the min-max over sources as a thin vertical range (also written without the ranges: fig2b_<tag>_noerr). Boxes summarise the 12 units. Also writes the per-method spread across units (SD, CV) and the mean within-unit source range.
   python plot_fig2b.py --id 08111004 [--eclare eclare_p0l --kdclip kdclip_p0 --tag nodropout_loso]
     -> <bench>/figures/fig2b_<tag>.{pdf,png}, <bench>/figures/fig2b_<tag>_spread.csv
@@ -28,7 +28,7 @@ for lab, m in METHODS:
 rng = np.random.default_rng(0)
 jit = {k: rng.uniform(-0.15, 0.15) for k in units['ECLARE'][0].index}
 
-for variant in ['', '_noerr']:  # _noerr: without the per-source min-max ranges (2026-11-23)
+for variant in ['', '_noerr']:  # _noerr: without the per-source min-max ranges 
     fig, axs = plt.subplots(1, len(PAIRED_METRICS), figsize=(1.6 * len(PAIRED_METRICS) + 1, 2.8), constrained_layout=True)
     rows = []
     for ax, (name, col) in zip(axs, PAIRED_METRICS.items()):

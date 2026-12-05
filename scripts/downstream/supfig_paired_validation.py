@@ -1,5 +1,5 @@
 """
-Supplementary figure for R2.7 (2026-12-02): validation of the MDD regulatory links with genuinely paired DLPFC multiomes (no title or
+Supplementary figure for paired-data validation of the MDD regulatory links with genuinely paired DLPFC multiomes (no title or
 statistics stamps; numbers go to the caption and to the CSV written next to the figure).
   (a) Part A, agreement: Spearman, across brainSCOPE enhancer-target links, between the link correlation computed from ECLARE-paired
       MDD excitatory neurons (female donors; one value per student seed) and the one computed from truly paired excitatory neurons of
@@ -37,7 +37,7 @@ sys.path.insert(0, HERE)
 from mdd_links_vs_paired import paired_reference, TARGETS
 from fig3e_substitute import links, build, support, R, SUB
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 plt.rcParams.update({'font.size': 8, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.linewidth': 0.6, 'pdf.fonttype': 42,
                      'axes.edgecolor': '#52514e', 'xtick.color': '#52514e', 'ytick.color': '#52514e', 'axes.labelcolor': '#0b0b0b'})
 ECL, RNDC, CEIL, CMP = '#2a78d6', '#8a8984', '#3d3d3a', '#c2702a'  # ECLARE, random pairing, true pairing (ceiling), comparison set

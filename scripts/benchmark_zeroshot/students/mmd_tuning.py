@@ -1,5 +1,5 @@
 """
-MMD weight tuning (user request 2026-11-26): ECLARE (LOSO consensus OT, 4 human brain teachers on MDD / 3 other brain datasets on paired
+MMD weight tuning : ECLARE (LOSO consensus OT, 4 human brain teachers on MDD / 3 other brain datasets on paired
 targets), loss = lambda*KD + (1-lambda)*OT-CLIP + w*MMD, families p0 (no dropout, MMD on the training pass) and clean (dropout 0.3, MMD on
 a dropout-free pass), lambda in {0, 0.1} x w in {0, 1, 3, 10, 30, 100}. Leaves from run_mmd_tuning.sh (w = 10: the existing lambda-grid
 leaves). Embeddings with dropout off.
@@ -20,7 +20,7 @@ import matplotlib.pyplot as plt
 from lambda_xct import xacc
 from io_utils import native_splits
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 SR = os.path.join(OUTPATH, 'student_regime')
 OUT = os.path.join(SR, 'mmd_tuning')
 WS = [0, 1, 3, 10, 30, 100]

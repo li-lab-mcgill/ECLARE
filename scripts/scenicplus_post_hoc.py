@@ -42,9 +42,9 @@ import os
 
 # Optional: set up your ECLARE env if needed
 try:
-    sys.path.append("/home/mcb/users/dmannk/scMultiCLIP/ECLARE/src")
+    sys.path.append(os.path.join(os.environ['ECLARE_ROOT'], 'src'))
     from eclare import set_env_variables
-    set_env_variables(config_path='/home/mcb/users/dmannk/scMultiCLIP/ECLARE/config')
+    set_env_variables(config_path=os.path.join(os.environ['ECLARE_ROOT'], 'config'))
 except Exception as _e:
     print(f"[INFO] Skipping ECLARE env setup: {_e}")
 
@@ -1294,7 +1294,7 @@ def calculate_triplet_score(
     eRegulon_metadata: pd.DataFrame) -> pd.DataFrame:
     """
     Calculate triplet score for eRegulons without TF-region importance, since don't have cistrome information.
-    /home/mcb/users/dmannk/.conda/envs/scenicplus/lib/python3.11/site-packages/scenicplus/triplet_score.py
+    (adapted from the scenicplus package)
     """
 
     eRegulon_metadata = eRegulon_metadata.copy()
@@ -1336,7 +1336,7 @@ def binarize_AUC(scplus_obj,
 
     """
     Binarize eRegulons using AUCell, ensuring to return binary matrix and thresholds.
-    /home/mcb/users/dmannk/other/scenicplus/src/scenicplus/eregulon_enrichment.py
+    (adapted from the scenicplus package)
     """
 
     if not out_key in scplus_obj.uns.keys():

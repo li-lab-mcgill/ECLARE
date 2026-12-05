@@ -6,8 +6,8 @@
 ## the Velmeshev package-input students (tmux `vel_pkginputs`). Then runs midbrain_free_check.py.
 ## Log: $OUTPATH/student_regime/midbrain_free.log ; results: $OUTPATH/student_regime/selection/midbrain_free/summary.md
 HERE=$(cd "$(dirname "$0")" && pwd)
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}
-PY=/home/mcb/users/dmannk/.conda/envs/eclare_env/bin/python
+export OUTPATH=${OUTPATH:?set OUTPATH}
+PY=python
 LOG=$OUTPATH/student_regime/midbrain_free.log
 say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
 say "waiting for valcurves and vel_pkginputs"

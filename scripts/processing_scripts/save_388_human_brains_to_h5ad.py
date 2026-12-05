@@ -17,7 +17,7 @@ from setup_utils import get_protein_coding_genes
 
 ## Parse arguments
 parser = argparse.ArgumentParser(description='Save 388 human brains data to h5ad')
-parser.add_argument('--datapath', type=str, default='/home/dmannk/projects/def-liyue/dmannk/data/388_human_brains', help='Path to the data')
+parser.add_argument('--datapath', type=str, default=os.path.join(os.environ['DATAPATH'], '388_human_brains'), help='Path to the data')
 parser.add_argument('--save_type', type=str, default='concat', help='Whether to save the data as separate h5ad files or as a single concatenated h5ad file')
 parser.add_argument('--batch_correction', type=str, default=None)
 args = parser.parse_args()

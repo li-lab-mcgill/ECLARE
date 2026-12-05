@@ -1,11 +1,11 @@
 #!/bin/bash
-# Fig. 4 under consensus OT (2026-11-12). Cortex_Velmeshev students with the teachers of the published Fig. 4 model
+# Fig. 4 under consensus OT . Cortex_Velmeshev students with the teachers of the published Fig. 4 model
 # (clip_cortex_velmeshev_25165730: PFC_Zhu, PFC_V1_Wang), new regime (as dvnew0-2), 3 seeds per rule:
 #   dvcon<s>  consensus OT, KD mixture unchanged;  dvlos<s>  consensus OT and KD mixture with LOSO teacher weights
 # One lane (each student loads the 709k-nucleus RNA file, ~75 GB), then the Fig. 4 evaluation (dev_velmeshev.py: embeddings of the
 # 6,643 published nuclei, DPT metrics at the published settings) for the new students and the third new-regime seed (dvnew2).
 cd "$(dirname "$0")"
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}
+export OUTPATH=${OUTPATH:?set OUTPATH}
 LOG=$OUTPATH/downstream/consensus/run_dv.log
 W=$OUTPATH/downstream/consensus/loso_weights_Cortex_Velmeshev_clip_cortex_velmeshev_25165730.json
 NEW="--num_units 256 --num_layers 2 --distil_lambda 0.1 --dropout_p 0 --mmd_weight 10 --mmd_sigmas 0.02 0.05 0.1 0.2 0.35 --fixed_temperatures"

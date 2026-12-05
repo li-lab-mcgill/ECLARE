@@ -78,7 +78,7 @@ if __name__ == '__main__':
     si = [m for m in SI if m in present and m not in args.exclude]
     target = df[df.kind == 'target']
 
-    ## Fig. 2a: diagonal / cross-modal methods, then the vertical method (MOJITOO) after a dashed separator (user decision 2026-11-08)
+    ## Fig. 2a: diagonal / cross-modal methods, then the vertical method (MOJITOO) after a dashed separator 
     metric_row(target, main + si, os.path.join(outdir, 'fig2a_candidate' + args.tag), sep_after=len(main) - 1 if si else None)
 
     ## transfer gap: held-out source (top row) vs zero-shot target (bottom row)

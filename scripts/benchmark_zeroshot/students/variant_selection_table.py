@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import wilcoxon
 
-OUT = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUT = os.environ['OUTPATH']
 SR = os.path.join(OUT, 'student_regime')
 DEST = os.path.join(SR, 'selection', 'variant_selection_table')
 os.makedirs(DEST, exist_ok=True)

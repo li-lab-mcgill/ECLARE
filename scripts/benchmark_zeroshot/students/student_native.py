@@ -8,10 +8,10 @@ Loss, as eclare_pass (src/eclare/run_utils.py) with eclare.losses_and_distances_
           + (1 - lambda) * OT-CLIP (student cross-entropy towards the teachers' optimal-transport matches), alignment loss rescaled once
           before training so that both terms start on the same scale (align_loss_scale, as run_ECLARE).
 RNA and ATAC batches are drawn independently (different nuclei), as for unpaired data.
---inference_dropout keeps dropout active when embedding, as in the published Fig. 2b/2c validation (user decision 2026-11-08).
+--inference_dropout keeps dropout active when embedding, as in the published Fig. 2b/2c validation.
 Hyperparameters as logged for the published Fig. 2b students: 256 units, 2 layers, dropout 0.3, lambda 0.1, fixed temperatures (1),
 batch 800, 10 epochs; teacher weighting 'batch' (one weight per teacher and batch). No MLflow; embedding in eval mode.
-Training-regime options (user request 2026-11-09: students that mix modalities with dropout off at inference; R1.3 / R3.4), all off
+Training-regime options (students that mix modalities with dropout off at inference; loss ablation / label-free selection), all off
 by default (= the published regime):
   --temperature T       fixed softplus temperature of student and teacher logits (logit scale exp(1/T); published T = 1, scale e)
   --learn_temperature   student temperature learned (initialised at T), as learn_temperatures=True in run_ECLARE
@@ -25,7 +25,7 @@ by default (= the published regime):
                         Euclidean bandwidths 0.02-0.2): a label- and pairing-free overlap term at the scale of within-cluster distances
   --mmd_clean           the MMD is computed on a dropout-free forward pass (train-mode embeddings carry dropout noise that already mixes
                         the modalities, so losses on them never see the inference geometry)
-Teacher-ensemble options (user request 2026-11-11: SCENA-style ensembling of the teachers; Themes A, C, G), all off by default:
+Teacher-ensemble options (SCENA-style ensembling of the teachers; teacher ensembling), all off by default:
   --ot_ensemble argmax  OT-CLIP target = OT plan of the teacher with the lowest transport cost in the batch (default, as published)
                 softmax the teachers' OT pseudo-labels weighted (= the average OT plan); weights softmax(1 - cost) or --teacher_weights
                 fused   one OT plan on the consensus similarity sum_t w_t z(C_t) (C_t standardised within the batch; SCENA_average when
@@ -39,8 +39,8 @@ Teacher-ensemble options (user request 2026-11-11: SCENA-style ensembling of the
                         teacher from ensemble_diagnostics.py, weights_<target>_<rep>.json in --weights_dir; oracle uses the target pairing
                         and is an upper bound only)
   --teachers S[:rep] .. explicit teacher list (default: the other brain datasets, replicate --rep), e.g. teacher subsets, or several
-                        seeds of one source (R2.4: teacher multiplicity without data diversity)
-  --teacher_dirs S=dir  load teacher S from another teacher directory (e.g. teachers trained on corrupted pairs, R3.1)
+                        seeds of one source (teacher multiplicity without data diversity)
+  --teacher_dirs S=dir  load teacher S from another teacher directory (e.g. teachers trained on corrupted pairs, teacher data quality)
 """
 import os
 import sys
@@ -96,21 +96,21 @@ parser.add_argument('--weights_tag', default='', help='suffix of the weights fil
 parser.add_argument('--teachers', nargs='+', default=None, help='teacher list S or S:rep (default: reference datasets, replicate --rep)')
 parser.add_argument('--teacher_dirs', nargs='+', default=[], help='S=dir: teacher S loaded from dir/<target>/S/<rep>/teacher.pt')
 parser.add_argument('--drop_train_celltypes', nargs='+', default=[], help='target training nuclei of these cell types are removed from the '
-                    "student's training data of --drop_train_modality (composition mismatch, R2.1 / R3.3); evaluation nuclei unchanged")
+                    "student's training data of --drop_train_modality (composition mismatch); evaluation nuclei unchanged")
 parser.add_argument('--drop_train_modality', default='atac', choices=['rna', 'atac', 'both'])
-parser.add_argument('--max_train_cells', type=int, default=0, help='scaling sweep (R1.8 / R2.5 / R3.5): keep a random subset of at most this '
+parser.add_argument('--max_train_cells', type=int, default=0, help='scaling sweep (scalability): keep a random subset of at most this '
                     'many target training nuclei per modality (seeded by the replicate); 0 = all (default)')
-## Theme H (R2.6): explicit batch-correction objectives on the student (off by default = published method)
+## batch effects: explicit batch-correction objectives on the student (off by default = published method)
 parser.add_argument('--batch_key', default='auto', help="batch label of the target nuclei for --batch_adv / --batch_mmd: donor, or a column of "
                     "$ZS_INPUTS/batch_labels (techbatch, chemistry, synbatch); auto = synbatch if present, MDD techbatch, else donor")
 parser.add_argument('--batch_adv', type=float, default=0.0, help='DANN batch adversary: per-modality MLP classifier of the batch label from the '
                     'L2-normalised latent, trained through a gradient-reversal layer (classifier: full gradient; encoder: gradient x -w)')
 parser.add_argument('--batch_mmd', type=float, default=0.0, help='weight of a within-modality batch MMD: multi-scale RBF MMD (--mmd_sigmas) between the '
                     'nuclei of each batch label in the minibatch and the other nuclei of that modality, mean over labels with >= 8 nuclei')
-## downstream use of harness students (user request 2026-11-24: one model family for benchmarks and downstream analyses)
+## downstream use of harness students (one model family for benchmarks and downstream analyses)
 parser.add_argument('--save_model', action='store_true', help='save student.pt: encoder weights, CLIP hyperparameters, the student preprocessing '
                     '(EclarePrep state) and the target feature names, so that any target nucleus can be embedded later (downstream/harness_student.py)')
-parser.add_argument('--package_inputs', default=None, help='package Fig. 4 inputs instead of the harness ones (user request 2026-11-30): '
+parser.add_argument('--package_inputs', default=None, help='package Fig. 4 inputs instead of the harness ones : '
                     'the CLIP teachers of this package job ($OUTPATH/<job>/<target>/<source>/0/model_uri.txt, e.g. clip_cortex_velmeshev_25165730) '
                     'fed the package feature files aligned to their source ($DATAPATH/<target>/{rna,atac}_<G>_by_<P>_aligned_source_<source>.h5ad), '
                     'and a student on the package feature files (--package_student_features), all used as stored (preprocessed offline, '
@@ -171,7 +171,7 @@ with rec.phase('load'):
         print('max_train_cells:', {m: tr[m].shape[0] for m in ['rna', 'atac']}, flush=True)
     if args.package_inputs:  # package feature files, rows looked up by barcode (same nuclei and splits as the harness)
         import scipy.sparse as sp
-        pkg_dir = os.path.join(os.environ.get('DATAPATH', '/home/mcb/users/dmannk/scMultiCLIP/data'), args.target)
+        pkg_dir = os.path.join(os.environ['DATAPATH'], args.target)
         orig_tr = {m: pd.Index([b.split('_', 1)[1] for b in tr[m].obs_names]) for m in ['rna', 'atac']}
 
         def pkg_rows(fname, names_list):
@@ -381,7 +381,7 @@ def batch_losses(ir, ia):
 
 
 def batch_terms(zr, za, ir, ia):
-    """Theme H batch-correction terms of one pair of minibatches (rows ir / ia of S, sorted as in batch_losses):
+    """batch effects batch-correction terms of one pair of minibatches (rows ir / ia of S, sorted as in batch_losses):
       adv   mean over modalities of the batch classifier's cross-entropy through the gradient-reversal layer (adds w x reversed gradient
             to the encoder); acc = its accuracy (monitoring)
       bmmd  mean over modalities of the size-weighted mean, over batch labels with >= 8 nuclei, of MMD^2(label's nuclei, other nuclei)"""

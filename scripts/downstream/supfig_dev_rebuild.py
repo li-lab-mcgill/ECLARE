@@ -1,5 +1,5 @@
 """
-Rebuilt SI figures of the developmental analyses (EDIT_GUIDE Part S A7, A9, A12; 2026-12-02), same designs as the submitted files:
+Rebuilt SI figures of the developmental analyses ( A7, A9, A12; 2026-12-02), same designs as the submitted files:
   --latents    supfig:dev_latents (submitted dev_figS2.pdf): ECLARE, scJoint, GLUE ForceAtlas2 embeddings (rows a-c) coloured by
                modality, lineage, DPT pseudotime, ordinal pseudotime and age range. ECLARE = the Fig. 4a object (package KL student,
                seed 1, layout pca50_k15_faw_r1_s0, branch-point root; fig4a_final_KL_seed1.h5ad). scJoint / GLUE = stored embeddings

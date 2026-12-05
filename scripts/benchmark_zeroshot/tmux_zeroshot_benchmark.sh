@@ -7,8 +7,8 @@
 GPU_IDS=${1:-1,2,3,4,5,7}
 shift
 SESSION=${ZS_SESSION:-zeroshot}
-ECLARE_ROOT=/home/mcb/users/dmannk/scMultiCLIP/ECLARE
-OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}
+ECLARE_ROOT=${ECLARE_ROOT:?set ECLARE_ROOT}
+OUTPATH=${OUTPATH:?set OUTPATH}
 LOG=$OUTPATH/zeroshot_driver_$(date +%d%H%M%S).log
 
 if tmux has-session -t $SESSION 2>/dev/null; then

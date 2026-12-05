@@ -13,9 +13,9 @@ if __name__ == "__main__":
                         help='source dataset')
     parser.add_argument('--target_dataset', type=str, default='mdd',
                         help='target dataset')
-    parser.add_argument('--atac_datapath', type=str, default='/Users/dmannk/cisformer/workspace',
+    parser.add_argument('--atac_datapath', type=str, default=os.environ.get('LOCAL_DATA', '.'),
                         help='path to ATAC data')
-    parser.add_argument('--rna_datapath', type=str, default='/Users/dmannk/cisformer/workspace',
+    parser.add_argument('--rna_datapath', type=str, default=os.environ.get('LOCAL_DATA', '.'),
                         help='path to RNA data'),
     parser.add_argument('--genes_by_peaks_str', type=str, default=None,
                         help='indicator of peaks to genes mapping to skip processing')
@@ -38,7 +38,7 @@ if __name__ == "__main__":
 
     ## Overwrite paths where data is saved
     #print('!! --- Overwriting save paths --- !!')
-    #source_rna_datapath = source_atac_datapath = target_rna_datapath = target_atac_datapath = '/home/dmannk/scratch'
+    #source_rna_datapath = source_atac_datapath = target_rna_datapath = target_atac_datapath = os.environ.get('SCRATCH', '.')
 
     if args.source_dataset is not None:
 

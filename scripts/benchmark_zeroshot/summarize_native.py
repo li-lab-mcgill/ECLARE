@@ -50,7 +50,7 @@ METHODS = {
     'clip_teacher':  ('CLIP teacher (zero-shot)', 'zero-shot', 'source-trained'),
 }
 ## Fig. 2a runs reused in the native tables: methods whose native use is training on paired data (no target training possible)
-## (MOJITOO, a vertical method, appears in the zero-shot Fig. 2a only, not in the native-protocol benchmark: user decision 2026-11-16)
+## (MOJITOO, a vertical method, appears in the zero-shot Fig. 2a only, not in the native-protocol benchmark)
 REUSED = {'clip': 'CLIP (Fig. 2a, zero-shot)', 'scbutterfly': 'scButterfly (Fig. 2a, source-trained)'}
 ZS_LABELS = {'clip': 'CLIP', 'multivi': 'multiVI', 'glue': 'GLUE', 'scdart': 'scDART', 'scjoint': 'scJoint', 'seurat_bridge': 'Seurat v5 bridge',
              'scbutterfly': 'scButterfly', 'sccross': 'scCross', 'mojitoo': 'MOJITOO'}
@@ -108,7 +108,7 @@ if __name__ == '__main__':
     nat = df[(df.benchmark == 'native') & (df.kind == 'target')]
     zs = df[(df.benchmark == 'zeroshot') & (df.kind == 'target')]
     L = [f'# Native-protocol benchmarks {args.id}', '',
-         'Each method under its intended protocol on a common task (R1.1). Paired targets (Exp 1): trained on the target with pairing '
+         'Each method under its intended protocol on a common task (zero-shot benchmark). Paired targets (Exp 1): trained on the target with pairing '
          'hidden (RNA and ATAC barcodes renamed and shuffled independently), scored on the 5000 evaluation nuclei of Fig. 2a (replicates '
          '0-2). MDD (Exp 2): trained on unpaired MDD nuclei, scored on 5000 RNA + 5000 ATAC nuclei drawn from the published students\' '
          'validation nuclei (no FOSCTTM: no pairing). Inductive methods embed evaluation nuclei not seen in training; transductive '
@@ -185,7 +185,7 @@ if __name__ == '__main__':
             r = g.groupby('rep')[MDD_METRICS].mean()  # one value per replicate
             L.append(f'| {label} | {mode} | {flags} | {len(g)} | ' + ' | '.join(fmt(r[c].mean(), r[c].std()) for c in MDD_METRICS) + ' |')
         L += ['', 'Published models (Fig. 2c, January 2025) are re-embedded on the evaluation nuclei. KD-CLIP and ECLARE embed with dropout '
-              'active (p = 0.3, seeded), as in the published validation (user decision 2026-11-08); CLIP embeds with dropout off. '
+              'active (p = 0.3, seeded), as in the published validation ; CLIP embeds with dropout off. '
               'Dropout-off student latents are saved in each leaf (latents_target_eval_nodropout.npz).', '']
         for m in ['pub_kdclip', 'pub_clip', 'clip']:
             g = q[q.method == m]

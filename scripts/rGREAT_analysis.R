@@ -2,8 +2,8 @@ library(rGREAT)
 library(GSEABase)
 library(GenomicRanges)
 
-outdir      <- '/Users/dmannk/cisformer/outputs/enrichment_analyses_16103846_41/'
-datapath    <- '/Users/dmannk/cisformer/data/'
+outdir      <- '$OUTPATH/enrichment_analyses_16103846_41/'
+datapath    <- '$DATAPATH/'
 gmt_dir     <- paste0(datapath, 'brain_gmt_cortical.gmt')
 bed_dir     <- paste0(outdir, 'peak_bed_files')
 out_rds     <- paste0(outdir, "all_sex_celltype_GREAT_results.rds")    # where to save the results

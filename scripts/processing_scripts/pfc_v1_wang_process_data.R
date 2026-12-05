@@ -8,8 +8,8 @@ suppressPackageStartupMessages({
 ## =========================
 ## CONFIG
 ## =========================
-input_rds <- "/home/mcb/users/dmannk/scMultiCLIP/data/PFC_V1_Wang/MERFISH_Seurat__object.rds"
-output_dir <- "/home/mcb/users/dmannk/scMultiCLIP/data/PFC_V1_Wang/merfish"
+input_rds <- "$DATAPATH/PFC_V1_Wang/MERFISH_Seurat__object.rds"
+output_dir <- "$DATAPATH/PFC_V1_Wang/merfish"
 
 assay_name <- NULL          # Uses DefaultAssay(obj) when NULL
 sample_col <- NULL          # Auto-detects when NULL

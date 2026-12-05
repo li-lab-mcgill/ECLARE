@@ -1,5 +1,5 @@
 """
-Supplementary figure for R3.1 (2026-12-02): teachers trained on corrupted paired data (no title or statistics stamps; numbers go to the
+Supplementary figure for teacher data quality : teachers trained on corrupted paired data (no title or statistics stamps; numbers go to the
 caption and to the CSV written next to the figure). No-dropout family (the Fig. 2 setting), replicates 0-2.
   (a) LOSO weight of the corrupted teacher (fitted on the other paired datasets only, no target data and no labels) vs the healthy
       teachers of the same fit, for three corruptions: shuffled RNA-ATAC pairs, every cell class paired with the wrong class, the two
@@ -35,7 +35,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from scipy.stats import spearmanr, wilcoxon
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 OUT = os.path.join(OUTPATH, 'student_regime', 'figures')
 INK, INK2 = '#0b0b0b', '#52514e'
 plt.rcParams.update({'font.size': 8, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.linewidth': 0.6, 'pdf.fonttype': 42,

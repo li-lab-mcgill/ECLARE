@@ -1,5 +1,5 @@
 """
-Fig. 3d (2026-12-02; rebase of Fig. 3b-3d on the seed-0 Fig. 3 student, user decision): case-control tests of SEACell module scores for
+Fig. 3d (2026-12-02; rebase of Fig. 3b-3d on the seed-0 Fig. 3 student): case-control tests of SEACell module scores for
 the two gene sets of the published panel, ASTON_MAJOR_DEPRESSIVE_DISORDER_DN (top) and Oligodendrocyte_Mature_Darmanis_PNAS_2015
 (bottom), per sex x cell type, as published: weighted Welch t-test (statsmodels DescrStatsW, weights = nuclei per SEACell) of the
 term's overlap genes scored on the SEACell RNA pseudobulks (mdd_modules.py, column t_published / p_published, genes = the arm's own
@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from mdd_data import SEXES, CELLTYPES
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 plt.rcParams.update({'font.size': 8, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.linewidth': 0.6, 'pdf.fonttype': 42})
 TERMS = [('ASTON_MAJOR_DEPRESSIVE_DISORDER_DN', 'ASTON_MAJOR_DEPRESSIVE_DISORDER_DN'),
          ('Oligodendrocyte_Mature_Darmanis_PNAS_2015', 'Oligodendrocyte_Mature_Darmanis_PNAS_2015')]
@@ -59,7 +59,7 @@ def main():
     p = ArgumentParser()
     p.add_argument('--arm', default='P0')
     p.add_argument('--genes', choices=['own', 'published', 'full', 'consensus'], default='own',
-                   help="own = the arm's own overlap genes (as published); published = the published run's overlap genes per group (fixed gene sets, user decision 2026-12-02)")
+                   help="own = the arm's own overlap genes (as published); published = the published run's overlap genes per group (fixed gene sets)")
     p.add_argument('--test', choices=['published', 'seacell'], default='published',
                    help='published = weighted Welch test (frequency weights, as published); seacell = Welch test with SEACells as units')
     p.add_argument('--si', action='store_true', help='SI version (supfig:modules): the eight gene sets of the submitted mdd_figS2')

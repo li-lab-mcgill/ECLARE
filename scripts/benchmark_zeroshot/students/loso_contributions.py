@@ -1,5 +1,5 @@
 """
-What earns a teacher its LOSO weight (user request 2026-11-25): on the held-out paired validation datasets used by the LOSO fit (neither the
+What earns a teacher its LOSO weight : on the held-out paired validation datasets used by the LOSO fit (neither the
 teacher's training dataset nor the target), how much worse are the true RNA-ATAC partners recovered when that teacher is removed from the
 consensus? Teachers' zero-shot latents of the validation datasets (clip_teacher_nat08111004/<V>/<S>/<rep>), 3,000 nuclei per dataset as the
 fit (seed 0). Per (target, rep, teacher), mean over the validation datasets where it is available:
@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import torch
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 TEACH = os.path.join(OUTPATH, 'clip_teacher_nat08111004')
 WD = os.path.join(OUTPATH, 'student_regime', 'ensemble_diag')
 D = ['DLPFC_Anderson', 'Midbrain_Adams', 'DLPFC_Ma', 'PFC_Zhu']

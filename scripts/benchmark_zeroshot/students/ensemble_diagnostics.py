@@ -1,6 +1,5 @@
 """
-Teacher-ensemble diagnostics on the teachers' cross-modal similarity matrices, without training students (user request 2026-11-11:
-SCENA-style ensembling of teacher outputs; reviewer Themes A, C, G).
+Teacher-ensemble diagnostics on the teachers' cross-modal similarity matrices, without training students (SCENA-style ensembling of teacher outputs; reviewer teacher ensembling).
 
 SCENA (Gan, Vinci & Allen 2022, J Comput Biol 29:465) combines several candidate estimates of a gene-gene correlation matrix, by plain
 averaging or by stacking weights fitted where the truth is known, and compares the combinations by how closely they recover the truth.

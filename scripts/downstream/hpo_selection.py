@@ -1,5 +1,5 @@
 """
-R1.9 / R3.4: hyperparameter selection without the target labels and without MDD.
+model selection / label-free selection: hyperparameter selection without the target labels and without MDD.
 
 The published values (Table 1: lambda 0.1, dropout 0.3, 256 units, 2 student layers) were selected on projected MDD nuclei with
 compound = 0.5 iLISI + 0.25 ARI + 0.25 NMI (labels). Here each Table-1 hyperparameter is varied one at a time around the published
@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import kendalltau
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 GRID = {
     'distil_lambda': {'lam0': 0, 'base': 0.1, 'lam0.25': 0.25, 'lam0.5': 0.5, 'lam0.75': 0.75, 'lam0.9': 0.9, 'lam1': 1},
     'dropout_p': {'p0': 0.0, 'p0.1': 0.1, 'base': 0.3, 'p0.5': 0.5, 'p0.7': 0.7, 'p0.9': 0.9},

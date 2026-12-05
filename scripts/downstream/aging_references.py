@@ -1,5 +1,5 @@
 """
-R1.6b: orthogonal checks of the Fig. 5 interpretation (later developmental / older molecular state in female MDD cases) with
+orthogonal validation: orthogonal checks of the Fig. 5 interpretation (later developmental / older molecular state in female MDD cases) with
 references that do not involve PFC_Zhu (the developmental teacher and the CORAL training data).
 
   velmeshev   developmental-to-adult clock from an independent atlas: ridge regression of log10(age in days since conception)

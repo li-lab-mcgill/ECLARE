@@ -1,5 +1,5 @@
 """
-Theme H baseline with explicit batch correction by simple preprocessing: RNA and ATAC gene activity in one gene space, PCA, then Harmony
+batch effects baseline with explicit batch correction by simple preprocessing: RNA and ATAC gene activity in one gene space, PCA, then Harmony
 (Korsunsky et al., Nat Methods 2019) over modality and the batch label: the common RNA + gene-activity co-embedding (Signac / ArchR style)
 with Harmony as the integration step.
   RNA: library-size-normalised log1p counts of the target genes; ATAC: gene activity (counts in peaks overlapping the gene body + 2 kb
@@ -16,14 +16,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 from io_utils import (native_argparser, load_native, save_native, write_json, RunRecorder, attach_batch, resolve_batch_key, normalize_log1p,
                       seurat_hvg, gene_peak_mask, gene_activity, OUTPATH, REPLICATE_SEEDS)
-sys.path.insert(0, os.environ.get('HARMONY_LIB', '/home/mcb/users/dmannk/scMultiCLIP/outputs/zeroshot_setup/pylib_harmony'))
+sys.path.insert(0, os.environ.get('HARMONY_LIB', os.path.join(os.environ['OUTPATH'], 'zeroshot_setup/pylib_harmony')))
 
 import numpy as np
 import pandas as pd
 import harmonypy
 from sklearn.decomposition import PCA
 
-parser = native_argparser('Harmony on RNA + gene activity (Theme H baseline)')
+parser = native_argparser('Harmony on RNA + gene activity (batch effects baseline)')
 parser.add_argument('--batch_key', default='auto')
 parser.add_argument('--no_batch', action='store_true', help='Harmony over modality only (no batch correction)')
 parser.add_argument('--n_train', type=int, default=20000)

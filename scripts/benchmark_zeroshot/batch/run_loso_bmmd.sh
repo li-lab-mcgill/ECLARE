@@ -1,11 +1,11 @@
 #!/bin/bash
-## R1.m1 / R2.6 completion (2026-11-28): batch MMD 3 on the Fig. 2 model itself (no dropout, LOSO-weighted consensus OT), so that the
+## batch effects completion : batch MMD 3 on the Fig. 2 model itself (no dropout, LOSO-weighted consensus OT), so that the
 ## batch-correction rows no longer rest on the uniform-weight student; then scib evaluation of the new leaves (resumable) and figures.
 ##   bash run_loso_bmmd.sh "3 4 5 7 8"
 HERE=$(cd "$(dirname "$0")" && pwd)
-export OUTPATH=/home/mcb/users/dmannk/scMultiCLIP/outputs ZS_INPUTS=/home/mcb/users/dmannk/scMultiCLIP/outputs/zeroshot_inputs
-export DATAPATH=/home/mcb/users/dmannk/scMultiCLIP/data PYTHONNOUSERSITE=1 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
-PY=$HOME/.conda/envs/eclare_env/bin/python
+export OUTPATH=${OUTPATH:?set OUTPATH} ZS_INPUTS=${ZS_INPUTS:-$OUTPATH/zeroshot_inputs}
+export DATAPATH=${DATAPATH:?set DATAPATH} PYTHONNOUSERSITE=1 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
+PY=python
 G=$1
 echo "$(date '+%F %T') students"
 $PY -u $HERE/../students/regime_sweep.py --max_cpu 3 --gpus $G --methods eclare --reps 0 1 2 \

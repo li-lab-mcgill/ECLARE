@@ -1,5 +1,5 @@
 """
-Supplementary figure for R1.6b (2026-12-03): is the Fig. 5 ordinal-pseudotime axis age-related, and do references independent of the
+Supplementary figure for orthogonal validation : is the Fig. 5 ordinal-pseudotime axis age-related, and do references independent of the
 developmental teacher / CORAL model reproduce the female case shift?  Drawn only from the existing donor-level tables of
 dev_mdd_stats.py (--aging) and aging_references.py (no embedding involved, nothing retrained):
   a   donor-mean ordinal pseudotime (Fig. 5 nuclei) vs chronological age, RNA and ATAC nuclei, female and male donors
@@ -9,7 +9,7 @@ dev_mdd_stats.py (--aging) and aging_references.py (no embedding involved, nothi
       adult clock trained on CTX_Velmeshev (log10 days since conception)
   c   LU_AGING_BRAIN_DN donor score vs donor-mean ordinal pseudotime (RNA nuclei), and by condition and sex, adjusted for age, PMI and pH
       (aging_donor_scores.csv; statistics aging_tests.csv)
-Every statistic is per sex (user rule 2026-12-03: no model mixes male and female donors). Adjusted values in the right-hand panels are
+Every statistic is per sex (no model mixes male and female donors). Adjusted values in the right-hand panels are
 partial residuals of the per-sex OLS used for the test (y - sum_k b_k (x_k - mean_k), covariates centred within sex), so the difference
 between the case and control means equals the model's case coefficient. No statistics on the panels (figure-style rule); the numbers go in
 the caption and in supfig_age_references_values.csv; plotted donor values in supfig_age_references_donors.csv.
@@ -27,7 +27,7 @@ from matplotlib.lines import Line2D
 from scipy.stats import spearmanr, t as tdist
 import statsmodels.formula.api as smf
 
-STATS = os.path.join(os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs'), 'downstream', 'dev_mdd', 'stats')
+STATS = os.path.join(os.environ['OUTPATH'], 'downstream', 'dev_mdd', 'stats')
 COL = {0: '#5b8fd6', 1: '#e7738a'}            # control, case (as Fig. 5e/5g)
 COND = {0: 'Control', 1: 'MDD case'}
 SEXES = [('female', 'Female'), ('male', 'Male')]

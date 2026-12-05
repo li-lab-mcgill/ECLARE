@@ -1,5 +1,5 @@
 """
-Fig. 3b regenerated (user decision 2026-11-20): MDD-DN (Brain.GMT) enrichment of the target genes prioritized by sc-compReg in each sex x
+Fig. 3b regenerated : MDD-DN (Brain.GMT) enrichment of the target genes prioritized by sc-compReg in each sex x
 cell type (published run, arm P0), Enrichr (gseapy) with the genes expressed in that group (genes tested by pyDESeq2, relabelled) as
 background. Dots: adjusted p < 0.05, colour = -log10 adjusted p, size = overlapping genes; hatched = not significant after Bonferroni over
 the 14 groups (as published).
@@ -58,7 +58,7 @@ def main():
     df = pd.DataFrame(rows); df.to_csv(os.path.join(out, f'fig3b_expressed_bg{sfx}.csv'), index=False)
     print(df.round(4).to_string(index=False))
     cts = [c for c in CELLTYPES if c in set(df.celltype)]; sexes = [s for s in SEXES if s in set(df.sex)]
-    ## compact layout (2026-11-22): no title (background and hatching rule go to the caption). 2026-12-03 (canvas note "less tall"):
+    ## compact layout : no title (background and hatching rule go to the caption). 2026-12-03 (canvas note "less tall"):
     ## axes 0.33 in per cell type x AX_H in (same axes width and x limits as Fig. 3d, so the cell-type ticks line up), size legend and
     ## colour bar side by side on the right
     W, H, R = 0.33 * len(cts), AX_H, 1.3

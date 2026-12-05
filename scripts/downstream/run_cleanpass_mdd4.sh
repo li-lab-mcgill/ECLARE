@@ -7,7 +7,7 @@
 # then, per student, the female ExN pairing / SEACells / sc-compReg units of mdd_grn.py (dropout off).
 # Two training lanes (each MDD student ~75 GB RAM) and a GRN queue of 2 (CPU).   GPUS="1 2" bash run_cleanpass_mdd4.sh
 cd "$(dirname "$0")"
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs} MKL_THREADING_LAYER=GNU
+export OUTPATH=${OUTPATH:?set OUTPATH} MKL_THREADING_LAYER=GNU
 OUT=$OUTPATH/downstream/mdd_grn
 LOG=$OUTPATH/downstream/consensus/run_cleanpass_mdd4.log
 W=$OUTPATH/downstream/consensus/loso_weights_MDD4_clip_mdd_15093733.json

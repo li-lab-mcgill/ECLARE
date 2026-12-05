@@ -1,8 +1,8 @@
 #!/bin/bash
 ## ensemble_diagnostics.py for every paired target x replicate and MDD, one job per GPU slot (usage: bash run_ensemble_diagnostics.sh 1 2 3 4)
 HERE=$(cd "$(dirname "$0")" && pwd)
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs} ZS_INPUTS=${ZS_INPUTS:-/home/mcb/users/dmannk/scMultiCLIP/outputs/zeroshot_inputs}
-export DATAPATH=/home/mcb/users/dmannk/scMultiCLIP/data PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
+export OUTPATH=${OUTPATH:?set OUTPATH} ZS_INPUTS=${ZS_INPUTS:-$OUTPATH/zeroshot_inputs}
+export DATAPATH=${DATAPATH:?set DATAPATH} PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
 PY=~/.conda/envs/eclare_env/bin/python
 OUT=$OUTPATH/student_regime/ensemble_diag; mkdir -p $OUT
 GPUS=("$@"); JOBS=()

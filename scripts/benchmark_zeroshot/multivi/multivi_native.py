@@ -22,7 +22,7 @@ parser.add_argument('--n_ref', type=int, default=10000, help='paired nuclei per 
 parser.add_argument('--n_train', type=int, default=20000, help='target training nuclei per modality')
 parser.add_argument('--min_frac', type=float, default=0.01)
 parser.add_argument('--max_epochs', type=int, default=None, help='default: MULTIVI.train() default (testing only)')
-parser.add_argument('--batch_key', default=None, help='Theme H: batch label as an extra categorical covariate (scvi-tools batch correction: the '
+parser.add_argument('--batch_key', default=None, help='batch effects: batch label as an extra categorical covariate (scvi-tools batch correction: the '
                     'decoder explains batch; reference nuclei: their donor) - donor / techbatch / synbatch; auto = synbatch, MDD techbatch, else donor')
 args = parser.parse_args()
 os.makedirs(args.outdir, exist_ok=True)

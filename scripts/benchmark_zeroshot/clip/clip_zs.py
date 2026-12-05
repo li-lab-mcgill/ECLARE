@@ -30,7 +30,7 @@ parser.add_argument('--num_units', type=int, default=256)
 parser.add_argument('--n_hvg', type=int, default=10000)
 parser.add_argument('--inference_dropout', action='store_true', help='target latents embedded with dropout active (p=0.3, seeded), as the published student validation')
 parser.add_argument('--save_teacher', action='store_true', help='also save teacher.pt (model and source-fitted preprocessing) for the native-protocol students')
-## degraded teachers (user request 2026-11-11; R3.1 noisy paired teacher data, R2.1/R3.3 source-only cell types); off by default
+## degraded teachers (teacher data quality noisy paired teacher data, composition mismatch source-only cell types); off by default
 parser.add_argument('--shuffle_pairs', type=float, default=0.0, help='fraction of source training nuclei whose ATAC profile is swapped with '
                     'another nucleus of that fraction (corrupted pairing); 1 = no correct pair left')
 parser.add_argument('--drop_celltypes', nargs='+', default=[], help='source training nuclei of these cell types are removed (teacher never '
@@ -39,7 +39,7 @@ parser.add_argument('--drop_celltypes', nargs='+', default=[], help='source trai
 parser.add_argument('--swap_celltypes', default='none', choices=['none', 'all', 'top2'], help='each source RNA nucleus of a swapped coarse class '
                     'is paired with a random ATAC nucleus of another class: all = cyclic derangement of every class present, top2 = the two '
                     'most abundant classes exchanged (other nuclei keep their true pair)')
-## Theme H (2026-11-12): donor adversary on the SOURCE nuclei (the teacher never sees the target's donors); off by default
+## batch effects : donor adversary on the SOURCE nuclei (the teacher never sees the target's donors); off by default
 parser.add_argument('--batch_adv', type=float, default=0.0, help='DANN donor adversary on the source training nuclei: per-modality MLP classifier '
                     'of the source donor from the latent through a gradient-reversal layer (encoder gradient x -w)')
 args = parser.parse_args()

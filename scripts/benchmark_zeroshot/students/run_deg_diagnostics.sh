@@ -2,8 +2,8 @@
 ## ensemble_diagnostics.py with one teacher source replaced by its degraded variant (rep 0), for every paired target and source
 ## usage: bash run_deg_diagnostics.sh <mode: shuf|nomic> <gpu> [<gpu> ...]
 HERE=$(cd "$(dirname "$0")" && pwd); MODE=$1; shift
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs} ZS_INPUTS=${ZS_INPUTS:-/home/mcb/users/dmannk/scMultiCLIP/outputs/zeroshot_inputs}
-export DATAPATH=/home/mcb/users/dmannk/scMultiCLIP/data PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
+export OUTPATH=${OUTPATH:?set OUTPATH} ZS_INPUTS=${ZS_INPUTS:-$OUTPATH/zeroshot_inputs}
+export DATAPATH=${DATAPATH:?set DATAPATH} PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
 PY=~/.conda/envs/eclare_env/bin/python; OUT=$OUTPATH/student_regime/ensemble_diag_$MODE; mkdir -p $OUT
 GPUS=("$@"); JOBS=()
 for t in DLPFC_Anderson Midbrain_Adams DLPFC_Ma PFC_Zhu; do for s in DLPFC_Anderson Midbrain_Adams DLPFC_Ma PFC_Zhu; do [ $s != $t ] && JOBS+=("$t $s"); done; done

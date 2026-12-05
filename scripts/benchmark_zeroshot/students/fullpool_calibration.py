@@ -1,4 +1,4 @@
-"""Full-pool epoch calibration for the Fig. 3 students (FIG3_HANDOFF.md step 1).
+"""Full-pool epoch calibration for the Fig. 3 students ( step 1).
 
 Full pool (student_regime/eclare_p0+...+poolall+ep20+val/MDD/s<seed>/0, 144,316 RNA / 186,634 ATAC training nuclei, 180 steps per epoch, 20 epochs, seeds 0-2)
 vs the 40k benchmark pool (student_regime/eclare_p0+...+ep100+val/MDD/all/<rep>, 38,000 nuclei, 47 steps per epoch, 100 epochs, reps 0-2), both no dropout,
@@ -16,7 +16,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-OUT = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUT = os.environ['OUTPATH']
 SR = os.path.join(OUT, 'student_regime')
 DEST = os.path.join(SR, 'blockA_report')
 FULL = 'eclare_p0+mmd10+mid+otfused+fraw+wloso+poolall+ep20+val'

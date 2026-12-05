@@ -1,4 +1,4 @@
-# rGREAT on the Fig. 3 consensus regions (EDIT_GUIDE Part S, S8; 2026-12-03). Same analysis as scripts/rGREAT_analysis.R (submitted
+# rGREAT on the Fig. 3 consensus regions (S8; 2026-12-03). Same analysis as scripts/rGREAT_analysis.R (submitted
 # supfig:great): Brain.GMT cortical gene sets (symbols -> Entrez with org.Hs.eg.db, first match), great(gr, gene_sets, "hg38") with
 # default regulatory domains (basal plus extension), one CSV of getEnrichmentTables() per sex x cell type. Paths are arguments.
 #   Rscript mdd_great.R <bed_dir> <gmt> <out_dir>

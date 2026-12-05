@@ -1,5 +1,5 @@
 """
-Degraded CLIP teachers for the teacher-ensemble experiments (user request 2026-11-11; R3.1 noisy paired teacher data, R2.1 / R3.3
+Degraded CLIP teachers for the teacher-ensemble experiments (teacher data quality noisy paired teacher data, composition mismatch
 cell types absent from the teachers' data): the harness CLIP teachers (clip/clip_zs.py, same code, seeds and features as
 clip_teacher_nat08111004), trained on corrupted source data, for every ordered (source, target) pair of the four paired brain datasets.
   shuf   all source pairs broken (--shuffle_pairs 1): the teacher sees the source's RNA and ATAC distributions but no correct pair
@@ -18,7 +18,7 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BENCH = os.path.dirname(HERE)
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 ID = '08111004'
 DATASETS = ['DLPFC_Anderson', 'Midbrain_Adams', 'DLPFC_Ma', 'PFC_Zhu']
 PY = os.path.expanduser('~/.conda/envs/eclare_env/bin/python')
@@ -26,7 +26,7 @@ IMMUNE = ['Microglia', 'Micro', 'immune', 'Micro P2RY12 APBB1IP', 'Micro P2RY12 
           'T SKAP1 CD247']
 MODES = {'shuf': ['--shuffle_pairs', '1'], 'shuf50': ['--shuffle_pairs', '0.5'], 'nomic': ['--drop_celltypes'] + IMMUNE,
          'ep20': ['--epochs', '20'],
-         ## confidently wrong teachers (2026-11-13): coarse cell classes paired with the wrong class (clip_zs --swap_celltypes)
+         ## confidently wrong teachers : coarse cell classes paired with the wrong class (clip_zs --swap_celltypes)
          'ctswap': ['--swap_celltypes', 'all'], 'ctswap2': ['--swap_celltypes', 'top2']}  # ep20: early-stopped teachers (Horoi et al. 2025: undertrained experts may combine better)
 
 
@@ -42,7 +42,7 @@ def main():
     fh = open(os.path.join(root, 'driver.log'), 'a')
     env = dict(os.environ, OUTPATH=OUTPATH, PYTHONNOUSERSITE='1', OPENBLAS_NUM_THREADS='4', OMP_NUM_THREADS='4', MKL_NUM_THREADS='4',
                CUDA_DEVICE_ORDER='PCI_BUS_ID')
-    env.setdefault('ZS_INPUTS', os.path.join(OUTPATH, 'zeroshot_inputs')); env.setdefault('DATAPATH', '/home/mcb/users/dmannk/scMultiCLIP/data')
+    env.setdefault('ZS_INPUTS', os.path.join(OUTPATH, 'zeroshot_inputs')); env.setdefault('DATAPATH', os.environ.get('DATAPATH', ''))
     jobs = [(t, s, r) for r in a.reps for t in a.targets for s in DATASETS if s != t]
     jobs = [j for j in jobs if not os.path.exists(os.path.join(root, j[0], j[1], str(j[2]), 'done'))]
 

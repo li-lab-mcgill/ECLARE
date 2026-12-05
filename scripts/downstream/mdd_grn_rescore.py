@@ -1,10 +1,10 @@
 """
-Re-score an existing mdd_grn.py arm with another peak-gene correlation setting, reusing its pairing and SEACells (2026-12-02).
+Re-score an existing mdd_grn.py arm with another peak-gene correlation setting, reusing its pairing and SEACells .
 The SEACell pseudobulks, the filtered brainSCOPE triplets and the tested TF / TG lists of each unit do not depend on --peak_gene_corr, so
 only the sc-compReg likelihoods (stage 1, last step) and the group stage are recomputed:
   python mdd_grn_rescore.py --src H4B0pub --name H4B0pubs --peak_gene_corr spearman [--groups ...] [--n_jobs 4] [--keep_intermediate]
   python mdd_grn_rescore.py --src H4B0pub --check female_Ast_Case       # argsort re-score must reproduce the stored likelihoods
-  python mdd_grn_rescore.py --src C2 --name C2s --groups female_ExN --from_units   # source arm ran the pair stage only (2026-12-03)
+  python mdd_grn_rescore.py --src C2 --name C2s --groups female_ExN --from_units   # source arm ran the pair stage only 
 The new arm holds symlinks to the source SEACell files and grn_filtered_index.pkl; after the group stage the per-unit scompreg.pkl and the
 groups' *.links files are deleted unless --keep_intermediate (disk), keeping groups/<group>/results.pkl as in mdd_grn.py.
 """

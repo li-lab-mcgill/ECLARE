@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dev_mdd_stats import target_obs, egr1_obs
 from tiered_inference import fit_lmm, ci_row
 
-D = os.path.join(os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs'), 'downstream', 'dev_mdd', 'branch', 'fig5_final',
+D = os.path.join(os.environ['OUTPATH'], 'downstream', 'dev_mdd', 'branch', 'fig5_final',
                  'Lw01e8s0_off', 'joint9_r0.113')
 
 

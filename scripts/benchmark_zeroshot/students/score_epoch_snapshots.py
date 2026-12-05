@@ -5,7 +5,7 @@ import os, glob, shutil, subprocess, sys
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); BENCH = os.path.dirname(HERE)
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 p = ArgumentParser(); p.add_argument('--root', default=os.path.join(OUTPATH, 'student_regime')); p.add_argument('--procs', type=int, default=6); a = p.parse_args()
 env = dict(os.environ, CUDA_VISIBLE_DEVICES='', JAX_PLATFORMS='cpu', OPENBLAS_NUM_THREADS='2', OMP_NUM_THREADS='2', MKL_THREADING_LAYER='GNU', PYTHONNOUSERSITE='1')
 jobs = []

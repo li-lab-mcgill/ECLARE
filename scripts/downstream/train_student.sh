@@ -11,9 +11,9 @@ set -euo pipefail
 JOB_ID=$1; GPU=$2; TARGET=$3; CLIP_JOB_ID=$4; GBP=$5; EPOCHS=$6; shift 6
 
 export ECLARE_ROOT=${ECLARE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}
-export DATAPATH=${DATAPATH:-/home/mcb/users/dmannk/scMultiCLIP/data}
-PY=${PY:-$HOME/.conda/envs/eclare_env/bin/python}
+export OUTPATH=${OUTPATH:?set OUTPATH}
+export DATAPATH=${DATAPATH:?set DATAPATH}
+PY=${PY:-python}
 
 SOURCE=""
 ARGS=("$@")

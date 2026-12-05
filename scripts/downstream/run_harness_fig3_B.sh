@@ -1,17 +1,17 @@
 #!/bin/bash
-## Fig. 3 with the option-B students (user 2026-11-30: full-pool harness students at 4 epochs; plan FIG3_HANDOFF.md, calibration blockA_report/fullpool_calibration_summary.md).
+## Fig. 3 with the option-B students (user 2026-11-30: full-pool harness students at 4 epochs; plan calibration blockA_report/fullpool_calibration_summary.md).
 ## Students P0lB (no dropout, MMD 10, LOSO consensus OT, rep-0 split and harness teachers, every non-evaluation MDD nucleus, 4 epochs = 720 steps), seeds 0-4,
 ## saved with --save_model, every MDD nucleus embedded (harness_student.py). Then
-##   H4B<s>    female ExN GRN arms (mdd_grn.py --stages pair, defaults = published analysis settings), as H4L<s> of run_harness_fig3.sh (3e + R2.7 inputs)
+##   H4B<s>    female ExN GRN arms (mdd_grn.py --stages pair, defaults = published analysis settings), as H4L<s> of run_harness_fig3.sh (3e + paired-data validation inputs)
 ##   H4B0pub   ONE full arm for seed 0, all 14 sex x cell-type groups and all stages, published analysis settings, dropout off: the Fig. 3b-3d rebase test
 ##             (compare with the published outputs and the 2026-11-10 arms by compare_grn.py; not run here)
 ## Seed 0-2 GRN arms first. Seed-0..2 latents are checked against the calibration run's epoch-4 snapshots (constant learning rate => identical).
 ## usage: bash run_harness_fig3_B.sh <gpu> x5 [rebase_gpu]     default GPUs 1 2 3 4 5 and 7        log: $OUTPATH/downstream/harness_students/run_fig3_B.log
 HERE=$(cd "$(dirname "$0")" && pwd); BENCH=$(dirname $HERE)/benchmark_zeroshot
-export OUTPATH=/home/mcb/users/dmannk/scMultiCLIP/outputs ZS_INPUTS=/home/mcb/users/dmannk/scMultiCLIP/outputs/zeroshot_inputs
-export DATAPATH=/home/mcb/users/dmannk/scMultiCLIP/data PYTHONNOUSERSITE=1 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4
+export OUTPATH=${OUTPATH:?set OUTPATH} ZS_INPUTS=${ZS_INPUTS:-$OUTPATH/zeroshot_inputs}
+export DATAPATH=${DATAPATH:?set DATAPATH} PYTHONNOUSERSITE=1 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4
 export MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
-PY=$HOME/.conda/envs/eclare_env/bin/python
+PY=python
 HS=$OUTPATH/downstream/harness_students; LOG=$HS/run_fig3_B.log; GRN=$OUTPATH/downstream/mdd_grn
 TAG=P0lB
 if [ $# -ge 6 ]; then GPUS=("${@:1:5}"); RGPU=$6; else GPUS=(1 2 3 4 5); RGPU=7; fi

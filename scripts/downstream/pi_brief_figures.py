@@ -207,7 +207,7 @@ def fig_tier3():
     named = [a for _, arms in GROUPS for a in arms]
     others = sorted(set(sel['fig5e_pseudotime'].index) - set(named))
     order = [(g, a) for g, arms in GROUPS for a in arms if a in sel['fig5e_pseudotime'].index] + [('other settings', a) for a in others]
-    ## published Tier 3 on the published clusters (EDIT_GUIDE K1): 5e +2.7 [-0.6, 5.9], p 0.11; 5g RNA -0.26 [-0.52, 0.01], p 0.06
+    ## published Tier 3 on the published clusters : 5e +2.7 [-0.6, 5.9], p 0.11; 5g RNA -0.26 [-0.52, 0.01], p 0.06
     PUBREF = {'fig5e_pseudotime': (2.69, -0.6, 5.9, 0.11), 'fig5g_egr1': (-0.26, -0.52, 0.01, 0.06)}
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 0.24 * len(order) + 1.6), sharey=True)
     y = np.arange(len(order))[::-1]

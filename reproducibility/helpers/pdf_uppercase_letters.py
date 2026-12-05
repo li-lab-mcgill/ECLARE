@@ -1,4 +1,4 @@
-"""Uppercase the panel letters of three published SI figures whose source pipelines are not re-run (2026-12-04):
+"""Uppercase the panel letters of three published SI figures whose source pipelines are not re-run :
 CORAL figures dev_figS1_* (ordinal_post_hoc.py dev_figS1; panel letters a/b and suptitle 'a. X - b. Y') and devmdd_figS3
 (pychromVAR; pydeseq2_developmental_analysis.py devmdd_figS3; bold 'a.'-'h.' before each title). The lowercase text spans are
 removed by redaction (text only; images and vector art untouched) and redrawn in uppercase with the same font (DejaVu Sans Bold,

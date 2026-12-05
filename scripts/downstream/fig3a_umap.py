@@ -1,5 +1,5 @@
 """
-Fig. 3a regenerated (2026-11-20): UMAP of all held-out (validation) MDD nuclei embedded by the Fig. 2 / Fig. 3 student (no dropout +
+Fig. 3a regenerated : UMAP of all held-out (validation) MDD nuclei embedded by the Fig. 2 / Fig. 3 student (no dropout +
 modality MMD, LOSO consensus OT, 4 human brain teachers; eclare_mdd_ds4los<seed>, embedding with dropout off), in the layout of the
 published panel: RNA & ATAC coloured by modality, then RNA and ATAC nuclei coloured by cell type (shared UMAP).
   python fig3a_umap.py [--job eclare_mdd_ds4los0] -> $OUTPATH/downstream/mdd_grn/fig3a/{fig3a_<job>.png, .pdf, umap_<job>.csv.gz}

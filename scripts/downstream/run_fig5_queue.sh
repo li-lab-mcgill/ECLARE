@@ -7,7 +7,7 @@
 # Claimed = $OUTPATH/kd_clip_mdd_<job>/.claim; done = .../MDD/PFC_Zhu/0/model_uri.txt. Lanes exit when nothing is left.
 #   GPUS="1 2 3" QUEUE=... bash run_fig5_queue.sh   (in tmux) ; log $LOG
 cd "$(dirname "$0")"
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}
+export OUTPATH=${OUTPATH:?set OUTPATH}
 QUEUE=${QUEUE:-$OUTPATH/downstream/dev_mdd/branch/queue.txt}
 LOG=${LOG:-$OUTPATH/downstream/dev_mdd/branch/train.log}; mkdir -p "$(dirname "$LOG")"
 GPUS=(${GPUS:-1 2 3 4 5 6 7 8 9})

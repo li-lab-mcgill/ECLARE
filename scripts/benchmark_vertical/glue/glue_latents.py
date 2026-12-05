@@ -1,13 +1,13 @@
 import sys
 import os
-ECLARE_root = '/home/mcb/users/dmannk/scMultiCLIP/ECLARE/'
+ECLARE_root = os.environ['ECLARE_ROOT']
 sys.path.insert(0, ECLARE_root)
 sys.path.insert(0, os.path.join(ECLARE_root, 'src'))
 
 from eclare import set_env_variables
 set_env_variables(os.path.join(ECLARE_root, 'config'))
 
-gtf = "/home/mcb/users/dmannk/scMultiCLIP/data/genome_annot/gencode.v45lift37.basic.annotation.gtf"
+gtf = os.path.join(os.environ['DATAPATH'], 'genome_annot/gencode.v45lift37.basic.annotation.gtf')
 
 from eclare.setup_utils import return_setup_func_from_dataset
 from sklearn.model_selection import StratifiedShuffleSplit

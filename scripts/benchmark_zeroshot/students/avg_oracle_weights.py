@@ -13,7 +13,7 @@ import os
 import json
 import numpy as np
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 D = ['DLPFC_Anderson', 'Midbrain_Adams', 'DLPFC_Ma', 'PFC_Zhu']
 WD = os.path.join(OUTPATH, 'student_regime', 'ensemble_diag')
 OUT = os.path.join(OUTPATH, 'student_regime', 'ensemble_diag_avgoracle')

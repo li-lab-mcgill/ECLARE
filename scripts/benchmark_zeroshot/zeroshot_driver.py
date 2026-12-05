@@ -1,5 +1,5 @@
 """
-Driver of the zero-shot benchmark (Fig. 2a; R1.1, R1.2, R3.m2), run by run_zeroshot_benchmark.sh in a detached tmux session.
+Driver of the zero-shot benchmark (Fig. 2a; zero-shot benchmark), run by run_zeroshot_benchmark.sh in a detached tmux session.
 Offline, resumable and idempotent: a leaf <OUTPATH>/<method>_zs<ID>/<target>/<source>/<rep> with a 'done' marker is never redone, and a leaf
 with latents but no metrics is only evaluated. Stages:
   1. inputs (gene_coords.py, prepare_inputs.py), if missing

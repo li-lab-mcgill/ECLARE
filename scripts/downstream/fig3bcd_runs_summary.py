@@ -1,7 +1,7 @@
 """
-Summary of fig3bcd_runs_eval.py outputs (2026-12-02): recurrence of the Fig. 3b-3d results across runs, by run set.
+Summary of fig3bcd_runs_eval.py outputs : recurrence of the Fig. 3b-3d results across runs, by run set.
   python fig3bcd_runs_summary.py [--tag ...]
-Outputs ($OUTPATH/downstream/mdd_enrichment/runs_eval/): b_recurrence.csv, b_consensus.csv, c_recurrence.csv, d_recurrence.csv,
+Outputs ($OUTPATH/downstream/mdd_enrichment/runs_eval): b_recurrence.csv, b_consensus.csv, c_recurrence.csv, d_recurrence.csv,
   runs_recurrence.{png,pdf} (internal figure), summary.md
 """
 import os
@@ -18,7 +18,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from mdd_data import SEXES, CELLTYPES
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 MDD_DN = 'ASTON_MAJOR_DEPRESSIVE_DISORDER_DN'
 GROUPS = [f'{s}_{c}' for s in SEXES for c in CELLTYPES]
 FOCUS = ['female_ExN', 'male_ExN', 'female_Oli', 'male_Oli', 'female_InN', 'male_InN']

@@ -1,5 +1,5 @@
 """
-SI figure: number, choice and diversity of teachers (REVISION_FINDINGS §11.5; R1.5, R2.4, R3.2; EDIT_GUIDE supfig:teachers).
+SI figure: number, choice and diversity of teachers (choice of teachers / teacher multiplicity / teacher weighting).
 New regime (p0+mmd10+mid, dropout off at inference), paired targets, native protocol, ECLARE with consensus OT (uniform weights for
 every k, so k = 1 / 2 / 3 are comparable; the Fig. 2 model adds LOSO weights at k = 3).
   a  metric vs number of teachers k: k = 1 = single-teacher KD-CLIP students (3 sources), k = 2 = ECLARE on each of the 3 teacher pairs,
@@ -7,7 +7,7 @@ every k, so k = 1 / 2 / 3 are comparable; the Fig. 2 model adds LOSO weights at 
      over targets.
   b  coefficient of variation within target: over replicate seeds (SD over replicates / mean, averaged over teacher sets) and over the
      choice of teacher set (SD of the replicate means over teacher sets / mean); dots = targets, bars = mean over targets.
-  c  multiplicity vs diversity (R2.4): one teacher, three seeds of that one source, three different sources; one point per (target,
+  c  multiplicity vs diversity (teacher multiplicity): one teacher, three seeds of that one source, three different sources; one point per (target,
      replicate) (first two averaged over the 3 sources), n = 12.
 No top titles or statistics stamps (figure-style convention); numbers go in the caption (teachers_si_values.csv).
   python plot_teachers.py -> $OUTPATH/student_regime/figures/teachers_si.{pdf,png}, teachers_si_values.csv

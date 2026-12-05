@@ -7,7 +7,7 @@
 ## Launches every run as soon as memory allows (MemAvailable above MIN_FREE_GB + PER_RUN_GB), STAGGER seconds apart, CPU only.
 ## Log: $OUTPATH/downstream/mdd_grn/consensus_h4.log ("run <arm> finished (exit N)", "all launched", "chain finished").
 cd "$(dirname "$0")"
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}
+export OUTPATH=${OUTPATH:?set OUTPATH}
 OUT=$OUTPATH/downstream/mdd_grn
 LOG=$OUT/consensus_h4.log
 MIN_FREE_GB=${MIN_FREE_GB:-60}

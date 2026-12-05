@@ -1,5 +1,5 @@
 """
-GREAT and H-MAGMA on the Fig. 3 consensus sc-compReg targets (EDIT_GUIDE Part S, S8-S9; 2026-12-03). Same analyses as the submitted SI
+GREAT and H-MAGMA on the Fig. 3 consensus sc-compReg targets (S8-S9; 2026-12-03). Same analyses as the submitted SI
 (supfig:great, supfig:hmagma; scripts/rGREAT_analysis.R and post_hoc_utils.run_magma), re-run on the adopted consensus arm (default
 consh4c: corrected settings, targets retained in >= 8 of 15 runs of the five Fig. 3 students).
 

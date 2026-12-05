@@ -1,5 +1,5 @@
 """
-Theme H summaries of scib_eval.py rows -> $OUTPATH/batch_benchmark/summary.md (+ summary_<table>.csv).
+batch effects summaries of scib_eval.py rows -> $OUTPATH/batch_benchmark/summary.md (+ summary_<table>.csv).
 Per target: mean over replicates and sources (KD-CLIP, CLIP: one row per source); then the mean over the paired targets (MDD separately).
 Synthetic-batch stress test (tags synb0-3): batch label = the synthetic batch; L0 = same labels, unperturbed counts.
   python summarize_batch.py
@@ -61,7 +61,7 @@ def md(df, title, note=''):
 
 
 def main():
-    lines = ['# Theme H: batch effects (scib-metrics, within modality)', '',
+    lines = ['# batch effects (scib-metrics, within modality)', '',
              'Batch: ASW_b = silhouette batch, iLISI, kBET (per cell type), GC = graph connectivity, PCR = PCR comparison (vs unintegrated '
              'PCA / LSI), Batch = mean of the 5. Bio: Iso = isolated labels, KMeans NMI / ARI, ASW_ct = silhouette label, cLISI, Bio = mean. '
              'Total = 0.4 Batch + 0.6 Bio (scib). 1-FOSCTTM, iLISI_mod (modality mixing, joint embedding) for reference. No min-max scaling. '

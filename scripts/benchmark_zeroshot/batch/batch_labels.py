@@ -1,5 +1,5 @@
 """
-Batch labels of the harness targets (Theme H: R1.m1, R2.6), one CSV per target and modality (index = the raw file's barcode):
+Batch labels of the harness targets (batch effects), one CSV per target and modality (index = the raw file's barcode):
   $ZS_INPUTS/batch_labels/<target>_<modality>.csv
   paired targets   donor (the only batch information: one multiome library per donor / sample)
   MDD RNA          donor, techbatch (= 'Batch', 12 sequencing batches, sex-specific), chemistry (10x v2 / v3), sequencing (HiSeq / Nova / BGI)
@@ -16,7 +16,7 @@ from io_utils import raw_path, DATASETS, INPUTS_DIR
 import pandas as pd
 import anndata as ad
 
-DATAPATH = os.environ.get('DATAPATH', '/home/mcb/users/dmannk/scMultiCLIP/data')
+DATAPATH = os.environ['DATAPATH']
 MDD_COLS = {'rna': {'Batch': 'techbatch', 'Chemistry': 'chemistry', 'Sequencing': 'sequencing'},
             'atac': {'batch': 'techbatch', 'Sample': 'sample'}}
 

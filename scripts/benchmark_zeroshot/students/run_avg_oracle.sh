@@ -2,9 +2,9 @@
 ## 2026-11-28: ECLARE selection grids with averaged-oracle teacher weights (wavg), paired targets reps 0-2, + MDD base config.
 ##   bash run_avg_oracle.sh "2 3 4 5 7 8 9"
 HERE=$(cd "$(dirname "$0")" && pwd)
-export OUTPATH=/home/mcb/users/dmannk/scMultiCLIP/outputs ZS_INPUTS=/home/mcb/users/dmannk/scMultiCLIP/outputs/zeroshot_inputs
-export DATAPATH=/home/mcb/users/dmannk/scMultiCLIP/data PYTHONNOUSERSITE=1 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
-PY=$HOME/.conda/envs/eclare_env/bin/python
+export OUTPATH=${OUTPATH:?set OUTPATH} ZS_INPUTS=${ZS_INPUTS:-$OUTPATH/zeroshot_inputs}
+export DATAPATH=${DATAPATH:?set DATAPATH} PYTHONNOUSERSITE=1 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
+PY=python
 SW="$PY -u $HERE/regime_sweep.py --max_cpu 3 --gpus $1 --methods eclare --skip_drop_score"
 A='+mid+otfused+fraw+wavg'
 echo "$(date '+%F %T') lambda grid at w10"

@@ -17,7 +17,7 @@ developmental label of each MDD nucleus = majority label of its 10 nearest PFC_Z
   - Fig. 5e (cluster level, as published): per Leiden cluster, case - control difference in ordinal pseudotime of female
     MDD nuclei per modality; inverse-variance weighted mean over clusters with HAC (Newey-West, 1 lag) SE, clusters
     ordered by mean pseudotime (all clusters; for the stored published graph also the two published branches)
-  - donor level (embedding-free, R1.6a): per-donor mean ordinal pseudotime, case vs control (Welch t-test, Mann-Whitney)
+  - donor level (embedding-free, donor-level inference): per-donor mean ordinal pseudotime, case vs control (Welch t-test, Mann-Whitney)
 
   python dev_mdd.py --students P:kd_clip_mdd_07185908:MDD/PFC_Zhu:0 N:kd_clip_mdd_dmnew0:MDD/PFC_Zhu:0
 Outputs: $OUTPATH/downstream/dev_mdd/

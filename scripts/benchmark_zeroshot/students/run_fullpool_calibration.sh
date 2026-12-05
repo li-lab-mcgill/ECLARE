@@ -1,5 +1,5 @@
 #!/bin/bash
-## Full-pool epoch calibration for the Fig. 3 students (user request 2026-11-30; plan: FIG3_HANDOFF.md step 1).
+## Full-pool epoch calibration for the Fig. 3 students (plan:  step 1).
 ## The Fig. 3 harness student (P0lA: no dropout, MMD 10, LOSO consensus OT, rep-0 split and teachers, trained on every non-evaluation MDD nucleus,
 ## 144,316 RNA / 186,634 ATAC) is retrained for 20 epochs with --val_every 1 and embedding snapshots of the 5,000 + 5,000 evaluation nuclei, student seeds 0-2
 ## (seed 0 is the P0lA seed-0 student: its epoch-10 snapshot must reproduce the stored latents). An epoch has 180 steps here vs 47 on the 40k benchmark pool.
@@ -7,9 +7,9 @@
 ## Then: score_epoch_snapshots.py (iLISI, NMI, ARI per snapshot) and fullpool_calibration.py (figure + summary in blockA_report/).
 ## usage: bash run_fullpool_calibration.sh [gpu gpu gpu]     log: $OUTPATH/student_regime/fullpool_cal.log
 HERE=$(cd "$(dirname "$0")" && pwd)
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs} ZS_INPUTS=${ZS_INPUTS:-/home/mcb/users/dmannk/scMultiCLIP/outputs/zeroshot_inputs}
-export DATAPATH=/home/mcb/users/dmannk/scMultiCLIP/data PYTHONNOUSERSITE=1 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
-PY=$HOME/.conda/envs/eclare_env/bin/python
+export OUTPATH=${OUTPATH:?set OUTPATH} ZS_INPUTS=${ZS_INPUTS:-$OUTPATH/zeroshot_inputs}
+export DATAPATH=${DATAPATH:?set DATAPATH} PYTHONNOUSERSITE=1 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
+PY=python
 LOG=$OUTPATH/student_regime/fullpool_cal.log
 NAME=eclare_p0+mmd10+mid+otfused+fraw+wloso+poolall+ep20+val
 if [ $# -ge 3 ]; then GPUS=("$@"); else GPUS=(1 2 3); fi

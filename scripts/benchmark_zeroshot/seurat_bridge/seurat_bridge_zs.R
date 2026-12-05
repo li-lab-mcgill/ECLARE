@@ -20,7 +20,7 @@ get_arg <- function(name, default = NULL) {
     args[[i + 1]]
 }
 source_ds <- get_arg("source"); target_ds <- get_arg("target"); rep <- as.integer(get_arg("rep")); outdir <- get_arg("outdir")
-inputs_dir <- get_arg("inputs_dir", file.path(Sys.getenv("OUTPATH", "/home/mcb/users/dmannk/scMultiCLIP/outputs"), "zeroshot_inputs"))
+inputs_dir <- get_arg("inputs_dir", file.path(Sys.getenv("OUTPATH", "$OUTPATH"), "zeroshot_inputs"))
 n_bridge <- as.integer(get_arg("n_bridge", "10000"))
 dims_ref <- 1:50
 dir.create(outdir, recursive = TRUE, showWarnings = FALSE)

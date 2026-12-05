@@ -461,9 +461,10 @@ def merge_datasets_intersection(
         rna_datasets: list,
         atac_datasets: list,
         cell_groups: list,
-        cre_path: str = '/home/dmannk/projects/def-liyue/dmannk/data/GRCh38-cCREs.bed'
+        cre_path: str = None
         ):
 
+    if cre_path is None: cre_path = os.path.join(_config.datapath(), 'GRCh38-cCREs.bed')
     cell_group_mapper = [(cell_group,'Cell type') for cell_group in cell_groups]
 
     ## RNA genes
@@ -550,9 +551,10 @@ def merge_datasets_union(
     atac_datasets: list,
     cell_groups: list,
     dataset_names: list,
-    cre_path: str = '/home/dmannk/projects/def-liyue/dmannk/data/GRCh38-cCREs.bed'
+    cre_path: str = None
     ):
 
+    if cre_path is None: cre_path = os.path.join(_config.datapath(), 'GRCh38-cCREs.bed')
     cell_group_mapper = [(cell_group,'Cell type') for cell_group in cell_groups]
 
     ## RNA genes
@@ -1013,7 +1015,7 @@ def mdd_setup(
         if do_gas:
 
             ## Merge gene coordinates to RNA
-            results = pd.read_csv(os.path.join('/home/dmannk/projects/def-liyue/dmannk/data', 'ensembl_gene_positions.csv'))
+            results = pd.read_csv(os.path.join(_config.datapath(), 'ensembl_gene_positions.csv'))
             filt_chroms = [str(i) for i in range(1,23+1)] + ['X','Y']
             results = results[results['Chromosome/scaffold name'].isin(filt_chroms)]
             rna_var_tmp = pd.merge(rna.var, results, left_index=True, right_on='Gene name', how='left').set_index('Gene name')

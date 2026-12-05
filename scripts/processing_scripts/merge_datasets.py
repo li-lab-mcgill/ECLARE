@@ -10,11 +10,11 @@ hostname = socket.gethostname()
 
 if hostname.startswith('narval'):
     os.environ['machine'] = 'narval'
-    datapath = '/home/dmannk/projects/def-liyue/dmannk/data/merged_data'
+    datapath = os.path.join(os.environ['DATAPATH'], 'merged_data')
 
 elif (hostname == 'MBP-de-Dylan.lan') or (hostname == 'MacBook-Pro-de-Dylan.local'):
     os.environ['machine'] = 'local'
-    datapath = '/Users/dmannk/cisformer/workspace/merged_data'
+    datapath = os.environ.get('LOCAL_DATA', '.')
 
 if __name__ == "__main__":
 

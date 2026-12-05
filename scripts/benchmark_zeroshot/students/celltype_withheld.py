@@ -1,5 +1,5 @@
 """
-Cell types absent from the teachers' or the student's training data (user request 2026-11-11; Theme D: R2.1, R3.3). Microglia (with the
+Cell types absent from the teachers' or the student's training data (composition mismatch). Microglia (with the
 other immune nuclei) are the withheld type: present in all four paired brain datasets (2.7-10% of nuclei), transcriptionally and
 epigenetically distinct, i.e. a rare-population scenario.
 Scenarios (paired targets, evaluation nuclei unchanged, i.e. the target's microglia are always evaluated):
@@ -145,7 +145,7 @@ def main():
     df.to_csv(os.path.join(a.outdir, 'long.csv'), index=False)
     s = df.groupby(['arm', 'target'], sort=False)[['mic_foscttm', 'mic_nn_ct', 'mic_recall', 'other_foscttm', 'other_nn_ct', 'shared_foscttm', 'shared_nn_ct']].mean()
     s = s.groupby('arm', sort=False).mean()
-    md = ['# Cell types absent from the training data (Theme D)', '', 'Microglia / immune nuclei of the target evaluation nuclei vs all '
+    md = ['# Cell types absent from the training data (composition mismatch)', '', 'Microglia / immune nuclei of the target evaluation nuclei vs all '
           'other nuclei; mean over targets (and sources) of the available replicates.', '', s.round(3).to_markdown(), '']
     open(os.path.join(a.outdir, 'summary.md'), 'w').write('\n'.join(md))
     print('\n'.join(md))

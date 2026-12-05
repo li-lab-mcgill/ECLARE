@@ -2,7 +2,7 @@
 # Fig. 4c: KL student (LOSO consensus OT, dropout 0.3 + modality MMD on a dropout-free pass, eval-mode embedding), seeds 1-2 (seed 0 =
 # dvclnl0, run_dropclean_dv.sh); then embeddings (dev_velmeshev.py, arms KL1, KL2) and the trajectory metrics (fig4_consensus.py, resumable).
 cd "$(dirname "$0")"
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs} MKL_THREADING_LAYER=GNU
+export OUTPATH=${OUTPATH:?set OUTPATH} MKL_THREADING_LAYER=GNU
 LOG=$OUTPATH/downstream/consensus/run_kl_seeds.log
 W=$OUTPATH/downstream/consensus/loso_weights_Cortex_Velmeshev_clip_cortex_velmeshev_25165730.json
 REG="--num_units 256 --num_layers 2 --distil_lambda 0.1 --dropout_p 0.3 --mmd_weight 10 --mmd_clean --mmd_sigmas 0.02 0.05 0.1 0.2 0.35 --fixed_temperatures --align_teacher_weighting consensus --teacher_weights_json $W"

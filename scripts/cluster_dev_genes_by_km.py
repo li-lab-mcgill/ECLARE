@@ -17,9 +17,9 @@ import ast
 from esda.moran import Moran
 from libpysal.weights import WSP
 
-sys.path.append("/home/mcb/users/dmannk/scMultiCLIP/ECLARE/src")
+sys.path.append(os.path.join(os.environ['ECLARE_ROOT'], 'src'))
 from eclare import set_env_variables
-set_env_variables(config_path='/home/mcb/users/dmannk/scMultiCLIP/ECLARE/config')
+set_env_variables(config_path=os.path.join(os.environ['ECLARE_ROOT'], 'config'))
 
 ## load EN-only data from PFC Zhu
 pfc_zhu_rna_EN = anndata.read_h5ad(os.path.join(os.environ['DATAPATH'], 'PFC_Zhu', 'rna', 'pfc_zhu_rna_EN_ordinal.h5ad'))

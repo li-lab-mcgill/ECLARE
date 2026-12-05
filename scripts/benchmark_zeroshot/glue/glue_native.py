@@ -21,7 +21,7 @@ import scglue
 
 parser = native_argparser('GLUE native-protocol runner')
 parser.add_argument('--inference_dropout', action='store_true', help='keep the encoder dropout active when encoding the evaluation nuclei')
-parser.add_argument('--batch_key', default=None, help="Theme H: GLUE's own batch correction (configure_dataset use_batch: batch-specific decoder "
+parser.add_argument('--batch_key', default=None, help="batch effects: GLUE's own batch correction (configure_dataset use_batch: batch-specific decoder "
                     "and batch-conditioned discriminator) with this label (donor / techbatch / synbatch; auto = synbatch, MDD techbatch, else donor)")
 args = parser.parse_args()
 os.makedirs(args.outdir, exist_ok=True)

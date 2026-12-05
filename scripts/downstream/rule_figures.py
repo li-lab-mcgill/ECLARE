@@ -1,5 +1,5 @@
 """
-Internal figures for the plain vs LOSO consensus reappraisal (user request 2026-11-25; REVISION_FINDINGS §16; not manuscript panels).
+Internal figures for the plain vs LOSO consensus reappraisal (not manuscript panels).
 Inputs: $OUTPATH/student_regime/rule_reappraisal/long.csv (students/rule_reappraisal.py), training logs, LOSO weight files, harness MDD
 seed students ($OUTPATH/downstream/harness_students). No-dropout family (P0) unless stated.
   kdweights   ECLARE's confidence KD weights vs uniform: (a) logged weights, (b) same seeds with confidence vs uniform weights,
@@ -20,7 +20,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.stats import wilcoxon, spearmanr
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 SR = os.path.join(OUTPATH, 'student_regime')
 OUT = os.path.join(OUTPATH, 'pi_brief'); os.makedirs(OUT, exist_ok=True)
 plt.rcParams.update({'font.size': 8, 'pdf.fonttype': 42, 'axes.spines.top': False, 'axes.spines.right': False})

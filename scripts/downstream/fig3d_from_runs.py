@@ -1,5 +1,5 @@
 """
-Draft Fig. 3d / SI module panels from the per-run module tests of fig3bcd_runs_eval.py (2026-12-03): complete gene sets, Welch test with
+Draft Fig. 3d / SI module panels from the per-run module tests of fig3bcd_runs_eval.py : complete gene sets, Welch test with
 SEACells as units, on the SEACells of one run (default: seed-0 Fig. 3 student with exact-sex male groups, 'H4B0pub@x'), BH within gene set
 over a family of groups (the groups pooled in Fig. 3c for a consensus set, or all 14). Same display as fig3d_panel.py.
   python fig3d_from_runs.py --run H4B0pub@x --family consh4c [--si] [--terms ...]
@@ -22,7 +22,7 @@ plt.rcParams.update({'font.size': 8, 'axes.spines.top': False, 'axes.spines.righ
 from fig3d_panel import UP, DOWN
 from mdd_data import SEXES, CELLTYPES
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 MAIN = ['ASTON_MAJOR_DEPRESSIVE_DISORDER_DN', 'DESCARTES_MAIN_FETAL_OLIGODENDROCYTES']   # 2026-12-03 (user): was ZHONG_PFC_C4_PTGDS_POS_OPC
 AX_W, AX_H = 0.33 * 7, 0.95   # inches per axes, as Fig. 3b (fig3b_panel.py)
 

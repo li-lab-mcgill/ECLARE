@@ -1,5 +1,5 @@
 """
-Supplementary table (2026-12-03): donor-level per-cluster case - control tests behind Fig. 5e and 5g on the publication clusters
+Supplementary table : donor-level per-cluster case - control tests behind Fig. 5e and 5g on the publication clusters
 (fig5_final/Lw01e8s0_off/joint9_r0.113/cluster_tests.csv, written by fig5_final.py with fig5eg_panels.cluster_tests): per sex x modality x
 Leiden cluster, LMM  y ~ case + age + PMI + pH (z-scored)  with a donor random intercept (statsmodels MixedLM, Wald z); 95% CI = estimate
 +- 1.96 SE; q = Benjamini-Hochberg within a panel file as stored (5e: RNA + ATAC clusters of one sex, 18 tests; 5g: the 9 clusters of one
@@ -13,7 +13,7 @@ import argparse
 import numpy as np
 import pandas as pd
 
-DIR = os.path.join(os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs'), 'downstream', 'dev_mdd', 'branch',
+DIR = os.path.join(os.environ['OUTPATH'], 'downstream', 'dev_mdd', 'branch',
                    'fig5_final', 'Lw01e8s0_off', 'joint9_r0.113')
 STEP_ORDER = ['0', '1_L23', '2_L23', '3_L23', '4_L23', '1_L46', '2_L46', '3_L46', '4_L46']
 BLOCKS = [('fig5e', 'RNA', 1, 2, 'Fig.~5e, ordinal pseudotime, RNA nuclei'),

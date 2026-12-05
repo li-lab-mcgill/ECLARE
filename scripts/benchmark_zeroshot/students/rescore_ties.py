@@ -1,5 +1,5 @@
 """
-Latent collapse and tie-aware pairing on every stored evaluation latent file (2026-11-13).
+Latent collapse and tie-aware pairing on every stored evaluation latent file .
 
 Why: students with a final ReLU + L2 normalisation trained without dropout collapse to sparse, often one-hot latents, so many nuclei share
 identical points. eclare.eval_utils.foscttm_moscot counts only strictly closer nuclei (c < d_true), so a tie with the true partner counts
@@ -26,7 +26,7 @@ os.environ['MKL_THREADING_LAYER'] = 'GNU'
 import numpy as np
 import pandas as pd
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 OUT = os.path.join(OUTPATH, 'student_regime', 'collapse', 'ties_long.csv')
 
 

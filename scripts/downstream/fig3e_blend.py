@@ -1,5 +1,5 @@
 """
-Fig. 3e edge-colour legibility test (user request 2026-11-23): can one tell, at a target gene, that edges of different TF families
+Fig. 3e edge-colour legibility test : can one tell, at a target gene, that edges of different TF families
 arrive, when bundling merges strands? Same network, ring order and bundling (decay 0.25, bandwidth 0.15, inner ring 0.42) as
 fig3e_loso_k4_swap_bw0.15_r0.42_lw1.8_manual_orange; variants:
   A_transparent   current colours, thicker (3 pt) and more transparent (alpha 0.45) strands, normal compositing
@@ -13,7 +13,7 @@ fig3e_loso_k4_swap_bw0.15_r0.42_lw1.8_manual_orange; variants:
   hard-coded ASCL1/JUND swap was tuned for network_loso_k4 and is now applied only to it) and TF and target orders minimise
   crossings + ORDER_W x total angular edge length of straight TF-target segments (bundling merges strands, so raw crossings over-count and
   favour orders with long strands across the ring; W = 2 and 4 give the same 61-edge layout), targets refined by adjacent swaps, then
-  insertion moves; see family_order(). Edge
+  insertion moves; see family_order. Edge
   palette for overlap contrast: AP-1 magenta-pink, ASCL1 ochre (red + yellow overlaps were only OKLab dE 12 from red; now >= 20).
   python fig3e_blend.py -> $OUTPATH/downstream/mdd_grn/fig3e_substitute/bundled/fig3e_blend_{A_transparent,B_multiply_bluered,B_multiply_PRGn,C_family} [--only_b]; --straight -> B_multiply_straight_{bluered,PRGn}.{png,pdf}
 """
@@ -127,7 +127,7 @@ def layout(net):
         o = list(FAM_ORDER)
     else:
         o, _, _ = F.best_order(net)  # depends on F.R_TF (crossing count)
-        o = [{'ASCL1': 'JUND', 'JUND': 'ASCL1'}.get(t, t) for t in o]  # manual swap for network_loso_k4 (2026-11-23)
+        o = [{'ASCL1': 'JUND', 'JUND': 'ASCL1'}.get(t, t) for t in o]  # manual swap for network_loso_k4 
     pos = {t: tuple(F._xy(F.R_TF, 2 * np.pi * i / len(o) + np.pi / 2)) for i, t in enumerate(o)}
     pos.update({g: tuple(F._xy(F.R_TG, 2 * np.pi * i / len(ORD) + np.pi / 2)) for i, g in enumerate(ORD)})
     return o, pos

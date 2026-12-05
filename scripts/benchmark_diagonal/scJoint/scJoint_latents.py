@@ -1,4 +1,5 @@
-ECLARE_root = '/home/mcb/users/dmannk/scMultiCLIP/ECLARE/'
+import os
+ECLARE_root = os.environ['ECLARE_ROOT']
 
 import sys
 import os
@@ -14,18 +15,18 @@ import socket
 hostname = socket.gethostname()
 if 'narval' in hostname:
     os.environ['machine'] = 'narval'
-    datapath = '/home/dmannk/scratch/scJoint_data_tmp/'
-    gtf = "/home/dmannk/projects/def-liyue/dmannk/data/genome_annot/gencode.v45lift37.basic.annotation.gtf"
+    datapath = os.environ.get('SCRATCH', '.')
+    gtf = os.path.join(os.environ['DATAPATH'], 'genome_annot/gencode.v45lift37.basic.annotation.gtf')
 
 elif (hostname == 'MBP-de-Dylan.lan') or (hostname == 'MacBook-Pro-de-Dylan.local'):
     os.environ['machine'] = 'local'
-    datapath = '/Users/dmannk/cisformer/CLARE/benchmark_diagonal/scJoint/data/'
-    gtf = "/Users/dmannk/cisformer/workspace/genome_annot/gencode.v45lift37.basic.annotation.gtf"
+    datapath = os.environ.get('LOCAL_DATA', '.')
+    gtf = os.path.join(os.environ['DATAPATH'], 'genome_annot/gencode.v45lift37.basic.annotation.gtf')
 
 elif np.any([mcb_server in hostname for mcb_server in ['mcb', 'buckeridge' ,'hlr', 'ri', 'wh', 'yl']]):
     os.environ['machine'] = 'mcb_server'
-    datapath = '/home/mcb/users/dmannk/scMultiCLIP/outputs/scJoint_data_tmp/'
-    gtf = "/home/mcb/users/dmannk/scMultiCLIP/data/genome_annot/gencode.v45lift37.basic.annotation.gtf"
+    datapath = os.path.join(os.environ['OUTPATH'], 'scJoint_data_tmp/')
+    gtf = os.path.join(os.environ['DATAPATH'], 'genome_annot/gencode.v45lift37.basic.annotation.gtf')
 
 
 from eclare import set_env_variables

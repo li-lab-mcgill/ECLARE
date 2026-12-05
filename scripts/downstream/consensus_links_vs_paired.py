@@ -1,5 +1,5 @@
 """
-R2.7 part A for sets of ECLARE pairings (OT rules): are the female ExN enhancer-TG links of each set reproduced in genuinely paired
+paired-data validation for sets of ECLARE pairings (OT rules): are the female ExN enhancer-TG links of each set reproduced in genuinely paired
 DLPFC multiomes? Same statistics as mdd_links_vs_paired.py, from the link cache of fig3e_substitute.py (pooled case + control SEACells):
   agreement   Spearman between each arm's MDD link r and the paired-data r (true pairing; mean of half-split estimates), and for the
               mean of each set's arms
@@ -24,7 +24,7 @@ sys.path.insert(0, HERE)
 from mdd_links_vs_paired import paired_reference, TARGETS
 from fig3e_substitute import links, build, support, R, SUB
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 
 
 def main():

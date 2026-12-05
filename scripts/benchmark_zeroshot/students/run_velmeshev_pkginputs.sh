@@ -1,5 +1,5 @@
 #!/bin/bash
-## Harness Fig. 4 students on the PACKAGE teachers and input features (user request 2026-11-30): student_native.py --package_inputs
+## Harness Fig. 4 students on the PACKAGE teachers and input features : student_native.py --package_inputs
 ## clip_cortex_velmeshev_25165730 (package CLIP teachers PFC_Zhu / PFC_V1_Wang, one replicate each, on the package files aligned to their
 ## source) + the package student feature files (9,584 genes x 66,620 peaks), used as stored. Harness nuclei / splits of replicate 0,
 ## student seeds 0-2. Only the two settings whose package students formed the VIP / CGE bulge:
@@ -7,9 +7,9 @@
 ##   HPn<s>  pkgp0_s<s>_ep10      Figs 2-3 setting: no dropout + MMD 10              (package L0-L2: separate VIP / CGE branch)
 ## then dev_velmeshev.py on the arms. Log: $OUTPATH/student_regime/velmeshev_harness.log
 HERE=$(cd "$(dirname "$0")" && pwd)
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}
+export OUTPATH=${OUTPATH:?set OUTPATH}
 LOG=$OUTPATH/student_regime/velmeshev_harness.log
-DOWN=/home/mcb/users/dmannk/scMultiCLIP/ECLARE/scripts/downstream
+DOWN=$ECLARE_ROOT/scripts/downstream
 S=$HERE/run_velmeshev_student.sh
 PKG="--package_inputs clip_cortex_velmeshev_25165730"
 SPECS=("HPc0 pkgclean_s0_ep10 4 $PKG --mmd_clean --student_seed 0"
@@ -25,7 +25,7 @@ for spec in "${SPECS[@]}"; do
   i=$((i + 1))
 done
 wait
-export PATH=$HOME/.conda/envs/eclare_env/bin:$PATH DATAPATH=/home/mcb/users/dmannk/scMultiCLIP/data MKL_THREADING_LAYER=GNU PYTHONNOUSERSITE=1 CUDA_VISIBLE_DEVICES=
+export PATH=$HOME/.conda/envs/eclare_env/bin:$PATH DATAPATH=${DATAPATH:?set DATAPATH} MKL_THREADING_LAYER=GNU PYTHONNOUSERSITE=1 CUDA_VISIBLE_DEVICES=
 cd $DOWN
 STUD=(); for spec in "${SPECS[@]}"; do read arm tag gpu args <<< "$spec"
   grep -q "student $tag rep 0 embedded (exit 0)" $LOG && STUD+=("$arm:harness:student_regime/velmeshev/eclare_$tag/Cortex_Velmeshev/all/0"); done

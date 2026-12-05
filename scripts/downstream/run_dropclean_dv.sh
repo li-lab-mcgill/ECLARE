@@ -5,7 +5,7 @@
 #   dvclnl0  consensus OT + LOSO teacher weights   -> arms KL (eval mode),  KL_dropout
 # One student at a time (each loads the 709k-nucleus RNA file, ~75 GB). Then dev_velmeshev.py --tag dropclean.
 cd "$(dirname "$0")"
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}
+export OUTPATH=${OUTPATH:?set OUTPATH}
 LOG=$OUTPATH/downstream/consensus/run_dropclean_dv.log
 W=$OUTPATH/downstream/consensus/loso_weights_Cortex_Velmeshev_clip_cortex_velmeshev_25165730.json
 REG="--num_units 256 --num_layers 2 --distil_lambda 0.1 --dropout_p 0.3 --mmd_weight 10 --mmd_clean --mmd_sigmas 0.02 0.05 0.1 0.2 0.35 --fixed_temperatures --seed 0 --align_teacher_weighting consensus"

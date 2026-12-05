@@ -1,5 +1,5 @@
 """
-Shared input/output utilities of the zero-shot benchmark (Fig. 2a; reviewer comments R1.1, R1.2, R3.m2).
+Shared input/output utilities of the zero-shot benchmark (Fig. 2a; zero-shot benchmark).
 
 Task: every method is trained on a paired *source* dataset only, then embeds the RNA and ATAC nuclei of a held-out paired *target*
 dataset separately (pairing of target nuclei is only used for evaluation). Rules shared by all methods:
@@ -33,8 +33,8 @@ REPLICATE_SEEDS = {0: 0, 1: 1, 2: 2}
 N_HELDOUT = 5000
 SMOKE_LEAF = ('DLPFC_Ma', 'DLPFC_Anderson', 0)  # (source, target, replicate)
 
-DATAPATH = os.environ.get('DATAPATH', '/home/mcb/users/dmannk/scMultiCLIP/data')
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+DATAPATH = os.environ['DATAPATH']
+OUTPATH = os.environ['OUTPATH']
 INPUTS_DIR = os.environ.get('ZS_INPUTS', os.path.join(OUTPATH, 'zeroshot_inputs'))
 GTF_GRCH38 = os.path.join(DATAPATH, 'genome_annot', 'gencode.v38.annotation.gtf')  # peaks are GRCh38 (checked against TSS coverage)
 
@@ -159,7 +159,7 @@ def load_native(target, rep, refs=None, n_train=None, n_ref=None, inputs_dir=INP
     """
     Data of a native-protocol run, with the pairing of target nuclei hidden:
       target_train: {rna, atac} target training nuclei, barcodes renamed 'rna_<bc>' / 'atac_<bc>' and rows shuffled independently
-                    (paired targets: the same nuclei in both modalities, user decision 2026-11-08; optional subsample of n_train nuclei)
+                    (paired targets: the same nuclei in both modalities, optional subsample of n_train nuclei)
       target_eval:  {rna, atac} evaluation nuclei with original barcodes (paired targets: rows paired; MDD: separate nuclei)
       refs:         {source: {rna, atac}} paired training nuclei of each reference dataset (optional subsample of n_ref nuclei),
                     peaks renamed to the target peaks they overlap
@@ -224,7 +224,7 @@ def save_native(outdir, target, ev, rna_latents, atac_latents):
 
 
 def batch_labels(target, modality, inputs_dir=INPUTS_DIR):
-    """batch labels of a target's nuclei (Theme H; batch/batch_labels.py): index = raw-file barcode; columns donor (+ MDD techbatch,
+    """batch labels of a target's nuclei (batch effects; batch/batch_labels.py): index = raw-file barcode; columns donor (+ MDD techbatch,
     chemistry, sequencing / sample; + synbatch in the synthetic-batch inputs)"""
     df = pd.read_csv(os.path.join(inputs_dir, 'batch_labels', f'{target}_{modality}.csv'), index_col=0, dtype=str)
     df.index = df.index.astype(str)  # numeric barcodes (DLPFC_Ma) would otherwise be parsed as integers
@@ -435,7 +435,7 @@ def write_json(path, obj):
 
 
 class RunRecorder:
-    """Wall-clock time of named phases, peak RSS (process and children) and peak GPU memory (torch), written to runtime.json (R3.5)"""
+    """Wall-clock time of named phases, peak RSS (process and children) and peak GPU memory (torch), written to runtime.json (scalability)"""
 
     def __init__(self, outdir):
         self.outdir, self.t0, self.phases = outdir, time.time(), {}

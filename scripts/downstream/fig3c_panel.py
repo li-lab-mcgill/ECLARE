@@ -1,5 +1,5 @@
 """
-Fig. 3c regenerated (2026-11-20), consistent with the new Fig. 3b (fig3b_panel.py; expressed-gene background): two-step enrichment as
+Fig. 3c regenerated , consistent with the new Fig. 3b (fig3b_panel.py; expressed-gene background): two-step enrichment as
 published (mdd_enrichment.py docstring). Step 1: the groups (sex x cell type) whose sc-compReg target genes are enriched for MDD-DN
 (adjusted p < 0.05, expressed-gene background). Step 2: the MDD-DN genes among those target genes, pooled over the eligible groups, are
 submitted to Enrichr (Brain.GMT) with the genes expressed in any eligible group as background. Layout as published: top terms by FDR,
@@ -57,7 +57,7 @@ def main():
         res[name] = r
         print(name, 'eligible groups:', elig, '| pooled MDD-DN genes:', len(pooled))
         print(r.head(N_TERMS)[['Term', 'Overlap', 'Adjusted P-value', 'Combined Score']].to_string(index=False))
-    ## narrow layout (2026-11-22): term names wrapped at underscores, broken x axis with parallel break marks (drawn as markers in
+    ## narrow layout : term names wrapped at underscores, broken x axis with parallel break marks (drawn as markers in
     ## point units, so both have the same angle whatever the axes widths), size legend below the axis, thin colour bar on the right
     r = res['expressed_bg'].head(N_TERMS).iloc[::-1].reset_index(drop=True)
     x = -np.log10(r['Adjusted P-value'].clip(lower=1e-300))

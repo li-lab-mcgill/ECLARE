@@ -5,11 +5,11 @@
 ##   seurat5_env      R 4.3, Seurat 5.1.0 (bridge integration), Signac 1.14.0, hdf5r      (fallback: R 4.4 with current Seurat/Signac)
 ##   scbutterfly_env  python 3.9, torch 1.13.1 (CUDA 11.7), scButterfly 0.0.9
 ##   sccross_env      python 3.9, torch 1.13.1 (CUDA 11.7), scCross 1.0.7.1, bedtools
-## Also fetches BibTeX entries of scCross and Cobolt (manuscript, R1.2) into ${STATE_DIR}/bib_additions.bib.
+## Also fetches BibTeX entries of scCross and Cobolt (manuscript, zero-shot benchmark) into ${STATE_DIR}/bib_additions.bib.
 ## Usage: bash scripts/benchmark_zeroshot/setup_envs.sh [STATE_DIR]   (default: ${OUTPATH}/zeroshot_setup)
 
 set -u
-OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}
+OUTPATH=${OUTPATH:?set OUTPATH}
 STATE_DIR=${1:-${OUTPATH}/zeroshot_setup}
 mkdir -p ${STATE_DIR}
 CONDA_ENVS=$HOME/.conda/envs
@@ -111,7 +111,7 @@ if ! step_done cobolt_env; then
     && check_cobolt && ${CONDA_ENVS}/cobolt_env/bin/pip freeze > ${STATE_DIR}/cobolt_env.txt && mark_done cobolt_env
 fi
 
-## ---------------------------------------------------------------- BibTeX entries (R1.2: scCross added, Cobolt excluded)
+## ---------------------------------------------------------------- BibTeX entries (zero-shot benchmark: scCross added, Cobolt excluded)
 fetch_bib() {
     local doi=$1
     curl -sfL --max-time 60 -H "Accept: application/x-bibtex" "https://doi.org/${doi}"

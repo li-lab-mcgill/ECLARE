@@ -1,5 +1,5 @@
 """
-R2.7 (part A): are the enhancer-gene links inferred from ECLARE-paired MDD nuclei reproduced in genuinely paired multiome data?
+paired-data validation (part A): are the enhancer-gene links inferred from ECLARE-paired MDD nuclei reproduced in genuinely paired multiome data?
 
 MDD side (female ExN, mdd_grn.py arms): Spearman correlation across SEACell pseudobulks (case and control pooled) between the
 accessibility of each brainSCOPE enhancer and the expression of its target gene, for the published run (P0), the ECLARE pairings

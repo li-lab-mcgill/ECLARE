@@ -1,5 +1,5 @@
 """
-Zero-shot CLIP teacher on a modified target (Theme H synthetic-batch stress test): the harness teacher (teacher.pt of
+Zero-shot CLIP teacher on a modified target (batch effects synthetic-batch stress test): the harness teacher (teacher.pt of
 clip_teacher_nat08111004/<target>/<source>/<rep>, trained on the source only) embeds the evaluation nuclei of the target read from the
 current inputs ($ZS_INPUTS / --inputs_dir, e.g. zeroshot_inputs_synb<L> with technically perturbed target counts), with the teacher's own
 source-fitted preprocessing (EclarePrep state) and source -> target shared features, dropout off (as clip_teacher).

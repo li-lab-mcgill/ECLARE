@@ -11,7 +11,7 @@ recomputed (Spearman; per-nucleus LISI -> scaled median as scib; NMI of the fixe
 Spearman = nucleus-weighted mean over sub cell types with >= 30 nuclei, as fig4a_new_regime.shortcut_rows).
   main  fig4b_final   cLISI lineage, iLISI modality, NMI / ARI cell type, NMI / ARI age range
         fig4c_final   DPT vs ordinal pseudotime / age range (overall); no method legend (fig4c_final_legend has it)
-        fig4bc_final  4b and 4c side by side, shared method legend centred between them (2026-12-03)
+        fig4bc_final  4b and 4c side by side, shared method legend centred between them 
   SI    fig4c_within_si   the same within cell type
         fig4c_variants_si training / ensembling variants (no-dropout consensus and LOSO consensus, 3 seeds each; dropout + clean MMD
                           consensus (1 seed) and LOSO consensus (3 seeds)), overall and within cell type
@@ -179,8 +179,8 @@ def main():
     style()
     meths = [g[0] for g in MAIN]; cols = [METHOD_COL[mm] for mm in meths]
     ## 4b: one small panel per metric (as published)
-    ## ARI panels dropped (user decision 2026-11-30: as the published Fig. 4b); values stay in fig4bc_values.csv
-    ## lineage panel = NMI of the fixed Leiden clusters vs lineage (user decision 2026-11-30; cLISI lineage -> SI / reviewers, near 1 for every method)
+    ## ARI panels dropped (as the published Fig. 4b); values stay in fig4bc_values.csv
+    ## lineage panel = NMI of the fixed Leiden clusters vs lineage (cLISI lineage -> SI / reviewers, near 1 for every method)
     B = [('ilisi_modality', 'iLISI\nmodality'), ('nmi_Lineage', 'NMI\nlineage'), ('nmi_sub_cell_type', 'NMI\ncell type'),
          ('nmi_Age_Range', 'NMI\nage range')]
     fig, axes = plt.subplots(1, len(B), figsize=(7.2, 2.6), constrained_layout=True)
@@ -239,7 +239,7 @@ def main():
     axes[0].set_ylabel('Spearman corr.')
     axes[1].legend(title='Method', loc='center left', bbox_to_anchor=(1.02, 0.5), frameon=True, edgecolor='black', fontsize=8)
     save(fig, os.path.join(out, 'fig4c_variants_si'))
-    ## per-seed 4b / 4c (user request 2026-11-30: the displayed Fig. 4a/4d may be a single KL seed): ECLARE = that seed only, interval =
+    ## per-seed 4b / 4c (the displayed Fig. 4a/4d may be a single KL seed): ECLARE = that seed only, interval =
     ## that seed's own bootstrap; same layout as the main panels
     for s, arm in enumerate(['KL', 'KL1', 'KL2']):
         sd = summarize(out_boot, [('ECLARE', [arm])] + MAIN[1:])

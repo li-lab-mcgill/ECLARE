@@ -1,5 +1,5 @@
 """
-Candidate Fig. 5d (2026-12-03): donor-level case - control effects behind Fig. 5e and 5g, female vs male, from the tier-3 joint LMMs
+Candidate Fig. 5d : donor-level case - control effects behind Fig. 5e and 5g, female vs male, from the tier-3 joint LMMs
 (donor random effects; age, PMI, pH) of a fig5_final variant (tier3.csv, written by fig5_final.py):
   top     5e ordinal pseudotime, joint RNA + ATAC model ('joint LMM + age + PMI + pH')
   bottom  5g EGR1 eRegulon score, RNA (gene-based) nuclei, SD units ('RNA-only LMM + age + PMI + pH')
@@ -18,7 +18,7 @@ import os, argparse
 os.environ.setdefault('MPLBACKEND', 'Agg')
 import pandas as pd, matplotlib.pyplot as plt
 
-DIR = os.path.join(os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs'), 'downstream', 'dev_mdd', 'branch',
+DIR = os.path.join(os.environ['OUTPATH'], 'downstream', 'dev_mdd', 'branch',
                    'fig5_final', 'Lw01e8s0_off', 'joint9_r0.113')
 ROWS = [('fig5e_pseudotime', 'joint LMM + age + PMI + pH', 'ordinal pseudotime'),
         ('fig5g_egr1', 'RNA-only LMM + age + PMI + pH', 'EGR1 eRegulon score (SD)')]

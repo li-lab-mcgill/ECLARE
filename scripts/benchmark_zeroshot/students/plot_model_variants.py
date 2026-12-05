@@ -1,5 +1,5 @@
 """
-Model-variant figures (user requests 2026-11-20 / canvas notes 2026-11-22: report the KD-CLIP / ECLARE variants upfront, in a figure of
+Model-variant figures (canvas notes 2026-11-22: report the KD-CLIP / ECLARE variants upfront, in a figure of
 their own; no top stamps).
   model_variants   three blocks, every point one (target, replicate) experiment:
                      submitted settings, dropout on at inference (as in the submission; shaded block): paired targets = harness re-run
@@ -38,7 +38,7 @@ from matplotlib.patches import Patch
 from summarize_fig2_candidates import load, SR, OUTPATH
 
 DATASETS = ['DLPFC_Anderson', 'Midbrain_Adams', 'DLPFC_Ma', 'PFC_Zhu']
-COLORS = dict(zip(DATASETS, plt.get_cmap('Dark2').colors[:4])); MARKERS = dict.fromkeys(DATASETS, 'o')  # colour only (2026-12-02)
+COLORS = dict(zip(DATASETS, plt.get_cmap('Dark2').colors[:4])); MARKERS = dict.fromkeys(DATASETS, 'o')  # colour only 
 CORT = ['DLPFC_Anderson', 'DLPFC_Ma', 'PFC_Zhu']  # selection targets (variant_selection_table.CORT)
 GRAY = '#7f7f7f'
 plt.rcParams.update({'font.size': 8, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.linewidth': 0.6, 'pdf.fonttype': 42})

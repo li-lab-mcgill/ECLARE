@@ -1,5 +1,5 @@
 """
-Theme H figures (internal report; SI candidates) from scib_eval rows:
+batch effects figures (internal report; SI candidates) from scib_eval rows:
   synthetic_dose_response.png  1-FOSCTTM, bio conservation and batch removal (synthetic batch) vs technical-batch strength L0-L3,
                                mean of DLPFC_Anderson and Midbrain_Adams (replicate 0), one line per method
   mdd_technical_batches.png    MDD: kBET with 10x chemistry (RNA), with sequencing batch (RNA, ATAC) and bio conservation, per method

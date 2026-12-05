@@ -7,7 +7,7 @@
 #   C<k>    random pairing within each group (negative control), seed k
 #   *x      the same with corrected analysis settings: exact sex matching, Spearman peak-gene correlation
 cd "$(dirname "$0")"
-OUT=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}/downstream/mdd_grn
+OUT=${OUTPATH:?set OUTPATH}/downstream/mdd_grn
 mkdir -p "$OUT"
 FIX="--sex_match exact --peak_gene_corr spearman"
 ARMS=(

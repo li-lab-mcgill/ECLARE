@@ -32,8 +32,8 @@ import torch
 from scipy import sparse
 
 ECLARE_ROOT = os.environ.get('ECLARE_ROOT', os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
-DATAPATH = os.environ.get('DATAPATH', '/home/mcb/users/dmannk/scMultiCLIP/data')
+OUTPATH = os.environ['OUTPATH']
+DATAPATH = os.environ['DATAPATH']
 dev = 'cuda' if torch.cuda.is_available() else 'cpu'
 
 TARGET_DIR = {'MDD': 'mdd_data', 'Cortex_Velmeshev': 'Cortex_Velmeshev'}

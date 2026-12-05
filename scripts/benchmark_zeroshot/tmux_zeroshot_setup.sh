@@ -4,8 +4,8 @@
 ## Attach with: tmux attach -t zs_setup   (detach: Ctrl-b d). The script can be relaunched after a network failure; finished steps are skipped.
 
 SESSION=zs_setup
-ECLARE_ROOT=/home/mcb/users/dmannk/scMultiCLIP/ECLARE
-STATE_DIR=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}/zeroshot_setup
+ECLARE_ROOT=${ECLARE_ROOT:?set ECLARE_ROOT}
+STATE_DIR=${OUTPATH:?set OUTPATH}/zeroshot_setup
 mkdir -p $STATE_DIR
 LOG=$STATE_DIR/setup_$(date +%d%H%M%S).log
 

@@ -1,5 +1,5 @@
 """
-Supplementary Fig. (supfig:enrichr) regenerated (2026-11-28; R1.7): Brain.GMT (cortical) enrichment of the target genes prioritized by
+Supplementary Fig. (supfig:enrichr) regenerated (2026-11-28; GRN analysis): Brain.GMT (cortical) enrichment of the target genes prioritized by
 sc-compReg (published run, arm P0, pooled over the 14 sex x cell-type groups) and of the same number of donor-level pyDESeq2 genes
 (relabelled results, genes ranked by their smallest adjusted p over the groups), as in the submitted figure, with the genes expressed
 (tested by pyDESeq2) in any group as background, as in the regenerated Fig. 3b. Left: the 15 top gene sets for sc-compReg; right: the

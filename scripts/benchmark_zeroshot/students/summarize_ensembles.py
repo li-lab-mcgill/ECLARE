@@ -1,8 +1,8 @@
 """
-Summary of the teacher-ensemble student experiments (user request 2026-11-11: SCENA-style ensembling of the teachers; Themes A, C, D,
-G; R2.4, R3.1, R3.2). Reads the scored leaves of regime_sweep.py ($OUTPATH/student_regime/<method>_<config>/<target>/<source>/<rep>/
+Summary of the teacher-ensemble student experiments (SCENA-style ensembling of the teachers; teacher ensembling / composition mismatch,
+G; teacher multiplicity / teacher data quality / teacher weighting). Reads the scored leaves of regime_sweep.py ($OUTPATH/student_regime/<method>_<config>/<target>/<source>/<rep>/
 metrics_summary.json) and the native-benchmark references; paired targets, native protocol (pairing hidden), shared evaluator.
-Metrics: pair = 1-FOSCTTM, iLISI, NMI, ARI, ASW (cell type), lf = 0.5 iLISI + 0.5 pair (label-free compound of the R1.9 selection).
+Metrics: pair = 1-FOSCTTM, iLISI, NMI, ARI, ASW (cell type), lf = 0.5 iLISI + 0.5 pair (label-free compound of the model selection selection).
 New regime = p0+mmd10+mid (dropout off at inference, MMD overlap term); published regime = dropout 0.3, no MMD, scored with dropout on
 (as the published validation; the __drop leaves).
   python summarize_ensembles.py   -> $OUTPATH/student_regime/ensembles_summary.md
@@ -15,7 +15,7 @@ import json
 import numpy as np
 import pandas as pd
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 SR = os.path.join(OUTPATH, 'student_regime')
 ID = '08111004'
 P = 'p0+mmd10+mid'
@@ -90,7 +90,7 @@ def main():
                                'beats_best_source': f'{int((d.pair < 0).sum())}/{len(common)}'})
             md.append('### Regret vs the best single-teacher KD-CLIP student (new regime; best source chosen with the target pairing)\n\n'
                       + pd.DataFrame(rg).to_markdown(index=False, floatfmt='.3f') + '\n\n')
-        ## label-free, leave-one-target-out choice of the ensembling rule (Theme C): pick the rule with the best mean lf on the other
+        ## label-free, leave-one-target-out choice of the ensembling rule (teacher ensembling): pick the rule with the best mean lf on the other
         ## three targets (admissible rules only: no oracle weights), report its lf / pairing on the held-out target vs the best rule there
         adm = df[~df.config.str.contains('oracle') & ~df.config.str.startswith('KD-CLIP')]
         pt = adm.groupby(['config', 'target'])[['lf', 'pair']].mean().reset_index()
@@ -130,17 +130,17 @@ def main():
             continue
         dn = pd.concat(parts, ignore_index=True)
         md.append(table(dn, dn.config.iloc[0], f'Number of teachers and teacher diversity (new regime; ECLARE {rule})'))
-        if len(es) and len(kd):  # R2.4, same source: 3 seeds as 3 teachers vs 1 teacher
+        if len(es) and len(kd):  # teacher multiplicity, same source: 3 seeds as 3 teachers vs 1 teacher
             j = es.merge(kd, on=['target', 'source', 'rep'], suffixes=('_seed', '_kd'))
             d = pd.DataFrame({m: j[f'{m}_seed'] - j[f'{m}_kd'] for m in M})
-            md.append(f'R2.4, multiplicity: 3 seeds of a source vs 1 teacher of that source ({rule}; paired by target, source, replicate; '
+            md.append(f'teacher multiplicity, multiplicity: 3 seeds of a source vs 1 teacher of that source ({rule}; paired by target, source, replicate; '
                       f'n = {len(j)}): ' + ', '.join(f'd_{m} {d[m].mean():+.3f} ({int((d[m] > 0).sum())}/{len(d)})' for m in M) + '\n\n')
-        if len(es) and len(e3):  # R2.4, diversity: 3 sources vs 3 seeds of one source (mean over sources), same rule
+        if len(es) and len(e3):  # teacher multiplicity, diversity: 3 sources vs 3 seeds of one source (mean over sources), same rule
             j = es.groupby(['target', 'rep'])[M].mean().join(e3.groupby(['target', 'rep'])[M].mean(), lsuffix='_seed', rsuffix='_div', how='inner')
             d = pd.DataFrame({m: j[f'{m}_div'] - j[f'{m}_seed'] for m in M})
             bs = es.groupby(['target', 'rep'])[M].max().join(e3.groupby(['target', 'rep'])[M].mean(), lsuffix='_seed', rsuffix='_div', how='inner')
             db = pd.DataFrame({m: bs[f'{m}_div'] - bs[f'{m}_seed'] for m in M})
-            md.append(f'R2.4, diversity: 3 sources vs 3 seeds of one source ({rule}; paired by target, replicate; n = {len(j)}): vs the '
+            md.append(f'teacher multiplicity, diversity: 3 sources vs 3 seeds of one source ({rule}; paired by target, replicate; n = {len(j)}): vs the '
                       'mean seed ensemble ' + ', '.join(f'd_{m} {d[m].mean():+.3f} ({int((d[m] > 0).sum())}/{len(d)})' for m in M)
                       + '; vs the best seed ensemble (per-metric oracle) ' + ', '.join(f'd_{m} {db[m].mean():+.3f}' for m in M) + '\n\n')
         if len(e2):  # best / worst subset
@@ -165,7 +165,7 @@ def main():
                           + ', '.join(f'{m} {pt[f"{m}_drop"]:.3f} vs {pt[f"{m}_full"]:.3f} with all 3' for m in M)
                           + f'; kept subset is the best of the 3 subsets by pairing in {int((o.rank_pair == 1).sum())}/{len(o)}, '
                           f'pairing wins vs all 3 in {int((o.pair_drop > o.pair_full).sum())}/{len(o)}\n\n')
-    ## 3b. variability on a common footing (R1.5): within target, seed-induced CV (SD over replicates / mean, averaged over the teacher
+    ## 3b. variability on a common footing (choice of teachers): within target, seed-induced CV (SD over replicates / mean, averaged over the teacher
     ## subsets), source-choice CV (SD over subsets of the replicate means / mean; needs >= 2 subsets) and range (best - worst subset)
     var_arms = [('CLIP teacher (k = 1, zero-shot)', os.path.join(OUTPATH, f'clip_teacher_nat{ID}')),
                 ('KD-CLIP (k = 1)', os.path.join(SR, f'kdclip_{P}')),
@@ -194,7 +194,7 @@ def main():
         cols = [c for c in vr.columns if c not in ('arm', 'target')]
         v = vr.groupby('arm', sort=False)[cols].mean().reset_index()
         v['targets'] = vr.groupby('arm', sort=False).target.nunique().values
-        md.append('### Variability on a common footing (R1.5; new regime; within target, then mean over targets; CV in %)\n\n'
+        md.append('### Variability on a common footing (choice of teachers; new regime; within target, then mean over targets; CV in %)\n\n'
                   'cv_seed = SD over replicates / mean (per teacher subset, averaged); cv_source = SD over teacher subsets of the replicate '
                   'means / mean; range = best - worst subset. k = 3 has a single subset per target (the three other datasets).\n\n')
         for m in ['pair', 'ilisi', 'nmi']:

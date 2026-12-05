@@ -1,5 +1,5 @@
 """
-Driver of the native-protocol benchmarks (R1.1, R1.2), run by tmux_native_benchmark.sh in a detached tmux session; same mechanics as
+Driver of the native-protocol benchmarks (zero-shot benchmark), run by tmux_native_benchmark.sh in a detached tmux session; same mechanics as
 zeroshot_driver.py (offline, resumable, idempotent; jobs in their own session, adopted after a driver restart via running.pid).
   native_paired (Exp 1): each method trained on a paired target with pairing hidden, scored on the 5000 Fig. 2a evaluation nuclei
   native_mdd    (Exp 2): each method trained on unpaired MDD, scored on 5000 + 5000 nuclei of the published students' validation set
@@ -43,7 +43,7 @@ METHODS = {
     'pub_eclare':    ('eclare_env',  'cpu', 'mdd/reembed_published_mdd.py',        'all',    ['native_mdd'], ['--model', 'eclare', '--inference_dropout'], 'native', None),
     'pub_kdclip':    ('eclare_env',  'cpu', 'mdd/reembed_published_mdd.py',        'source', ['native_mdd'], ['--model', 'kdclip', '--inference_dropout'], 'native', None),
     'pub_clip':      ('eclare_env',  'cpu', 'mdd/reembed_published_mdd.py',        'source', ['native_mdd'], ['--model', 'clip'], 'native', None),
-    ## Theme H (2026-11-12): methods with their own batch correction (batch key auto: synthetic batch; MDD sequencing batch; else donor)
+    ## batch effects : methods with their own batch correction (batch key auto: synthetic batch; MDD sequencing batch; else donor)
     'glue_batch':    ('glue_env',    'gpu', 'glue/glue_native.py',                 'none',   ['native_paired', 'native_mdd'], ['--batch_key', 'auto'], 'native', None),
     'multivi_batch': ('scvi_env',    'gpu', 'multivi/multivi_native.py',           'ref',    ['native_paired', 'native_mdd'], ['--batch_key', 'auto'], 'native', None),
     'harmony_ga':    ('eclare_env',  'cpu', 'batch/harmony_ga.py',                 'none',   ['native_paired', 'native_mdd'], [], 'native', None),
@@ -184,7 +184,7 @@ def is_smoke(m, t, s, r):
 
 def deps(m, t, s, r):
     """leaves that must be done before this one (students: their CLIP teachers)"""
-    if m == 'kdclip':  # students embed with dropout active (--inference_dropout, user decision 2026-11-08)
+    if m == 'kdclip':  # students embed with dropout active (--inference_dropout)
         return [leaf_of('clip_teacher', t, s, r)]
     if m == 'eclare':
         return [leaf_of('clip_teacher', t, x, r) for x in reference_datasets(t)]

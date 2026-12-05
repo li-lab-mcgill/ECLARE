@@ -8,8 +8,8 @@
 ## the others have not claimed (leaves are claimed exclusively by regime_sweep.py, so the instances share the work). Resumable.
 ## Log: $OUTPATH/student_regime/blockA.log      bash run_variant_blockA.sh
 HERE=$(cd "$(dirname "$0")" && pwd)
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs} ZS_INPUTS=${ZS_INPUTS:-/home/mcb/users/dmannk/scMultiCLIP/outputs/zeroshot_inputs}
-export DATAPATH=/home/mcb/users/dmannk/scMultiCLIP/data PYTHONNOUSERSITE=1 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
+export OUTPATH=${OUTPATH:?set OUTPATH} ZS_INPUTS=${ZS_INPUTS:-$OUTPATH/zeroshot_inputs}
+export DATAPATH=${DATAPATH:?set DATAPATH} PYTHONNOUSERSITE=1 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
 PY=~/.conda/envs/eclare_env/bin/python
 LOG=$OUTPATH/student_regime/blockA.log
 PAIRED="DLPFC_Anderson Midbrain_Adams DLPFC_Ma PFC_Zhu"

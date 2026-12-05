@@ -1,5 +1,5 @@
 """
-Fig. 5e / 5g regenerated (user decisions 2026-11-16/20): same layout as the published panels (published Fig. 5 model, stored embedding
+Fig. 5e / 5g regenerated (20): same layout as the published panels (published Fig. 5 model, stored embedding
 and Leiden clusters; branches L2/3 and L4-6 from the root cluster), with the nucleus-level significance marks removed. Revised 2026-11-22:
 no title stamp (the donor-level Tier 3 result -- tiered_inference.tier3: linear mixed model with donor and donor x modality random
 effects, age / PMI / pH covariates, both branches and modalities jointly, two-sided -- goes to the caption; printed here); per-cluster

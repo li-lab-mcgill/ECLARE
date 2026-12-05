@@ -53,10 +53,10 @@ def enrichr(genes, gmt, background=None):
     return gp.enrichr(list(genes), gene_sets=gmt, outdir=None, **kw).res2d
 
 
-## consensus of sc-compReg runs (user decision 2026-12-02): the target genes retained in at least CONSENSUS_MIN of the ECLARE runs
+## consensus of sc-compReg runs : the target genes retained in at least CONSENSUS_MIN of the ECLARE runs
 ECLARE_RUNS = ['P0', 'P1s0', 'P1s1', 'P2', 'N4', 'N6', 'R6', 'H4B0pub']
 CONSENSUS_MIN = 4
-## 2026-12-02 (EDIT_GUIDE A6 check): consensus over the dropout-off ECLARE runs only (P0, P1s0, P1s1, R6 used dropout-on pairings)
+## 2026-12-02 ( check): consensus over the dropout-off ECLARE runs only (P0, P1s0, P1s1, R6 used dropout-on pairings)
 OFF_RUNS = ['P2', 'N4', 'N6', 'H4B0pub']
 CONSENSUS_SETS = {'consensus': (ECLARE_RUNS, CONSENSUS_MIN),   # the adopted consensus (default)
                   'consoff2': (OFF_RUNS, 2), 'consoff3': (OFF_RUNS, 3), 'consoff4': (OFF_RUNS, 4)}
@@ -65,7 +65,7 @@ CONSENSUS_SETS = {'consensus': (ECLARE_RUNS, CONSENSUS_MIN),   # the adopted con
 H4_RUNS = [f'H4B{s}pub' for s in range(5)] + [f'H4B{s}pub_r{k}' for k in (1, 2) for s in range(5)]
 CONSENSUS_SETS.update({f'consh4_{k}': (H4_RUNS, k) for k in (5, 6, 7, 8, 9, 10, 11, 12)})
 CONSENSUS_SETS['consh4'] = (H4_RUNS, 8)
-## composite runs '<run>@<v>' = female groups from one arm, male groups from another (2026-12-02): the manuscript settings match 'male' as a
+## composite runs '<run>@<v>' = female groups from one arm, male groups from another : the manuscript settings match 'male' as a
 ## substring of the sex label (male groups pool all donors) and compute the peak-gene correlation as a Pearson correlation of argsorts.
 ##   @x  female <run> (argsort), male <run>x (exact sex, argsort)                 -> isolates the sex selection of the male groups
 ##   @s  female <run>s, male <run>s (Spearman, male groups still pooled)         -> isolates the peak-gene correlation

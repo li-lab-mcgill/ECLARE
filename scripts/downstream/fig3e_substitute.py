@@ -1,6 +1,6 @@
 """
 Fig. 3e substitute network (female ExN), rebuilt for any set of ECLARE pairings, with the rules fixed on 2026-11-10
-(REVISION_FINDINGS §3; REPORT §2):
+(REPORT §2):
 
   TFs      donor-level DE (pyDESeq2 ~ Batch + Condition, correctly relabelled) padj < 0.05 and |log2FC| >= 1, >= 20 brainSCOPE targets
   targets  DE genes (padj < 0.05)
@@ -28,7 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from scompreg_recompute import load_unit, peak_tg_corr
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 R = os.path.join(OUTPATH, 'downstream', 'mdd_grn')
 SUB = os.path.join(R, 'fig3e_substitute')
 GROUP = 'female_ExN'

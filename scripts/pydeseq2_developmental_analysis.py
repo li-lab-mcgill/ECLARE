@@ -34,9 +34,9 @@ try:
 except Exception:
     HAS_SM = False
 
-sys.path.append("/home/mcb/users/dmannk/scMultiCLIP/ECLARE/src")
+sys.path.append(os.path.join(os.environ['ECLARE_ROOT'], 'src'))
 from eclare import set_env_variables
-set_env_variables(config_path='/home/mcb/users/dmannk/scMultiCLIP/ECLARE/config')
+set_env_variables(config_path=os.path.join(os.environ['ECLARE_ROOT'], 'config'))
 
 
 def main(subset_type=None, gene_activity_score_type=None, analyze_per_celltype=False):

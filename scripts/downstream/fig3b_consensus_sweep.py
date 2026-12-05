@@ -1,5 +1,5 @@
 """
-Fig. 3b / 3c on consensus targets of the Fig. 3-student runs at every threshold (2026-12-02): MDD-DN enrichment per group (expressed-gene
+Fig. 3b / 3c on consensus targets of the Fig. 3-student runs at every threshold : MDD-DN enrichment per group (expressed-gene
 background, Bonferroni over 14) and the two-step enrichment ranks, for the consensus sets consh4{,x,s,c}_<k> of mdd_enrichment.
   python fig3b_consensus_sweep.py --variants '' x s c --ks 5 6 7 8 9 10 11 12
   -> $OUTPATH/downstream/mdd_enrichment/runs_eval/b_consensus_sweep.csv, c_consensus_sweep.csv

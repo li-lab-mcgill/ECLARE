@@ -79,7 +79,7 @@ if __name__ == '__main__':
         model_uris = f.read().strip().splitlines()
         model_uri = model_uris[0]
 
-    mlflow.set_tracking_uri('file:///home/mcb/users/dmannk/scMultiCLIP/ECLARE/mlruns')
+    mlflow.set_tracking_uri('file://' + os.path.join(os.environ['ECLARE_ROOT'], 'mlruns'))
     ordinal_model = mlflow.pytorch.load_model(model_uri, device=device)
 
     ## Extract model metrics from MLflow

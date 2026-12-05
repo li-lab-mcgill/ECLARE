@@ -1,11 +1,11 @@
 #!/bin/bash
-## Male groups with exact sex matching for the 15 Fig. 3-student runs (2026-12-02). The analysis settings of the manuscript match 'male'
+## Male groups with exact sex matching for the 15 Fig. 3-student runs . The analysis settings of the manuscript match 'male'
 ## as a substring of the sex label, so its 'male' groups pool all donors (36 cases / 31 controls instead of 17 / 16). Same students,
 ## SEACell seeds and other settings as run_consensus_h4.sh; only --sex_match exact, male groups only, pair + group stages.
 ##   H4B<s>pub[_r<k>]x   (female groups are identical under both settings and are taken from the h4 runs)
 ## Waits for run_consensus_h4.sh ("chain finished"), then launches every run as memory allows. Log: $OUTPATH/downstream/mdd_grn/consensus_h4x.log
 cd "$(dirname "$0")"
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}
+export OUTPATH=${OUTPATH:?set OUTPATH}
 OUT=$OUTPATH/downstream/mdd_grn
 LOG=$OUT/consensus_h4x.log
 MIN_FREE_GB=${MIN_FREE_GB:-60}; PER_RUN_GB=${PER_RUN_GB:-15}; STAGGER=${STAGGER:-60}; NJOBS=${NJOBS:-2}

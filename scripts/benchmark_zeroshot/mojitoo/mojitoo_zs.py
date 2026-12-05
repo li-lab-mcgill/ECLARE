@@ -1,6 +1,6 @@
 """
 Zero-shot runner for MOJITOO (Cheng et al., Bioinformatics 2022), mojitoo_env. MOJITOO is a *vertical* (paired) integration method:
-it is shown in Fig. 2a after a dashed separator and labelled as vertical (reviewer comment R1.2; decision 2026-11-08).
+it is shown in Fig. 2a after a dashed separator and labelled as vertical (zero-shot benchmark).
 As in the MOJITOO package (core.mojitoo): CCA (sklearn) between RNA PCA (dims 1-50) and ATAC LSI (dims 2-50) of paired source nuclei,
 keeping canonical components with significant correlation (Pearson test, Benjamini-Hochberg, alpha 0.05), all fitted on source training
 nuclei. Target RNA and ATAC nuclei are embedded separately by their modality's canonical variates (source PCA/LSI and CCA weights).

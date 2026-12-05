@@ -4,7 +4,7 @@
 ##   <run>xs   from the h4x runs (male groups, exact sex)                           after run_consensus_h4x.sh
 ## Fully corrected set = female groups of <run>s + male groups of <run>xs. Log: $OUTPATH/downstream/mdd_grn/consensus_h4s.log
 cd "$(dirname "$0")"
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}
+export OUTPATH=${OUTPATH:?set OUTPATH}
 OUT=$OUTPATH/downstream/mdd_grn
 LOG=$OUT/consensus_h4s.log
 PAR=${PAR:-5}

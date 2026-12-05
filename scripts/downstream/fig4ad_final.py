@@ -26,7 +26,7 @@ from common import setup_env
 from fig4a_new_regime import PANELS
 
 plt.rcParams.update({'pdf.fonttype': 42, 'axes.spines.top': False, 'axes.spines.right': False})
-sc.settings._vector_friendly = True  # rasterize the points of sc.pl.draw_graph (2026-12-02)
+sc.settings._vector_friendly = True  # rasterize the points of sc.pl.draw_graph 
 LINEAGE = {'ExNeu': '#800080', 'IN': '#ffa500'}  # published Fig. 4a
 SIZE_A = 42      # was 12, then 26
 THR = 1.0        # 4d: dark ring on nuclei with cell score >= 1 (the high-score branch; ~2-3% of nuclei)
@@ -42,7 +42,7 @@ def fig4a(ad, path):
     ad.uns['Lineage_colors'] = [LINEAGE[c] for c in ad.obs['Lineage'].cat.categories]
     root = int(ad.uns['iroot'])
     idx = np.random.default_rng(0).permutation(ad.n_obs)
-    W, H, GAPX, GAPY, L, B, T = 2.8, 2.8, 0.3, 0.55, 0.35, 0.3, 0.35   # inches (square axes, user request 2026-11-30)
+    W, H, GAPX, GAPY, L, B, T = 2.8, 2.8, 0.3, 0.55, 0.35, 0.3, 0.35   # inches (square axes)
     SIDE = [1.0, 1.0, 2.35]   # per column: short legends / colourbars, then the two-column cell-type legend
     fw = L + 3 * W + sum(SIDE) + 2 * GAPX; fh = B + 2 * H + GAPY + T
     fig = plt.figure(figsize=(fw, fh), facecolor='white')
@@ -149,7 +149,7 @@ def fig4_si_seeds(ads, er, rhos, path):
 
 def main():
     """default: the stored final h5ad (fig4a_final_KL.h5ad, seed 0) -> fig4a_final_KL / fig4d_final_KL (unchanged);
-    --seed S (user decision 2026-11-30: Fig. 4a/4d = KL training seed 1, Fig. 4b/4c = mean of 3 seeds): the KL seed-S render of
+    --seed S (Fig. 4a/4d = KL training seed 1, Fig. 4b/4c = mean of 3 seeds): the KL seed-S render of
     fig4a_resemblance.py --final (layout pca50_k15_faw_r1_s0, branch-point root) -> fig4a_final_KL_seed<S> / fig4d_final_KL_seed<S>;
     --si: SI figure of the three seeds -> fig4ad_seeds_si"""
     import argparse

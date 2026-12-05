@@ -1,5 +1,5 @@
 """
-Fig. 3a UMAP coordinates from a harness MDD student's evaluation-nucleus embedding (user request 2026-11-30: option B, full-pool student at 4 epochs).
+Fig. 3a UMAP coordinates from a harness MDD student's evaluation-nucleus embedding (option B, full-pool student at 4 epochs).
 
 Input: a latents npz with rna / atac / barcodes / atac_barcodes (student_native.py output: latents_target_eval.npz or a per-epoch snapshot
 latents_target_eval_ep<E>.npz; the 5,000 RNA + 5,000 ATAC benchmark evaluation nuclei of rep 0, never seen in training). Latents are L2-normalised;
@@ -23,7 +23,7 @@ import anndata
 import scanpy as sc
 from io_utils import native_splits
 
-OUT = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUT = os.environ['OUTPATH']
 INPUTS = os.environ.get('ZS_INPUTS', os.path.join(OUT, 'zeroshot_inputs'))
 
 p = argparse.ArgumentParser()

@@ -1,5 +1,5 @@
 #!/bin/bash
-## R2.7: ECLARE students on paired targets (teachers = the 3 other brain datasets, pairing hidden), saving latents of every
+## paired-data validation: ECLARE students on paired targets (teachers = the 3 other brain datasets, pairing hidden), saving latents of every
 ## nucleus for paired_grn_validation.py. Two regimes: published (dropout 0.3, pairing with dropout on, as the MDD GRN) and
 ## new (p0+mmd10+mid, eval mode). Four queues, one GPU each; finished leaves (latents_target_all.npz) are skipped.
 ##   bash run_paired_students.sh "1 2 3 4"
@@ -7,7 +7,7 @@ set -u
 GPUS=(${1:-1 2 3 4})
 HERE=$(cd "$(dirname "$0")" && pwd)
 source "$HERE/../../config/export_env_variables.sh" "$HERE/../../config/config.yaml" > /dev/null 2>&1
-PY=$HOME/.conda/envs/eclare_env/bin/python
+PY=python
 SN=$HERE/../benchmark_zeroshot/students/student_native.py
 ROOT=$OUTPATH/downstream/paired_grn/students
 export ZS_INPUTS=$OUTPATH/zeroshot_inputs PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 CUDA_DEVICE_ORDER=PCI_BUS_ID

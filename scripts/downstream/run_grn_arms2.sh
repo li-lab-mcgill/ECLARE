@@ -1,7 +1,7 @@
 #!/bin/bash
 # remaining GRN arms (see run_grn_arms.sh), three at a time
 cd "$(dirname "$0")"
-OUT=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}/downstream/mdd_grn
+OUT=${OUTPATH:?set OUTPATH}/downstream/mdd_grn
 FIX="--sex_match exact --peak_gene_corr spearman"
 ARMS=(
   "P1s1 --model eclare_mdd_16103846:0 --dropout on --seed 1"

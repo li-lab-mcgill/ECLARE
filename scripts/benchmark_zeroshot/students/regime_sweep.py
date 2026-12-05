@@ -1,5 +1,5 @@
 """
-Student training-regime sweep (user request 2026-11-09; R1.3 lambda / objective ablations, R3.4): which KD-CLIP / ECLARE training
+Student training-regime sweep (loss ablation lambda / objective ablations, label-free selection): which KD-CLIP / ECLARE training
 regime gives students that mix modalities with dropout OFF at inference. Native protocol, paired targets (pairing hidden), the harness
 CLIP teachers of clip_teacher_nat<ID>, scored on the Fig. 2a evaluation nuclei with the shared evaluator.
 Leaves: $OUTPATH/student_regime/<method>_<config>/<target>/<source|all>/<rep>
@@ -21,7 +21,7 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BENCH = os.path.dirname(HERE)
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 ID = '08111004'
 DATASETS = ['DLPFC_Anderson', 'Midbrain_Adams', 'DLPFC_Ma', 'PFC_Zhu']
 PY = os.path.expanduser('~/.conda/envs/eclare_env/bin/python')
@@ -33,9 +33,9 @@ CONFIGS = {
     'lam0.75': ['--distil_lambda', '0.75'], 'lam0.9': ['--distil_lambda', '0.9'], 'lam1': ['--distil_lambda', '1'],
     'tdrop': ['--teacher_dropout'],
     'p0': ['--dropout_p', '0'], 'p0.1': ['--dropout_p', '0.1'],
-    ## latent collapse fixes (2026-11-13): linear final encoder layer (no ReLU before L2); small training dropout with eval inference
+    ## latent collapse fixes : linear final encoder layer (no ReLU before L2); small training dropout with eval inference
     'lin': ['--final_activation', 'none'], 'p0.05': ['--dropout_p', '0.05'], 'p0.2': ['--dropout_p', '0.2'],
-    ## Table 1 grid (R1.9 / R3.4: selection on paired targets, no MDD, no labels needed for 1-FOSCTTM / iLISI)
+    ## Table 1 grid (model selection / label-free selection on paired targets, no MDD, no labels needed for 1-FOSCTTM / iLISI)
     'p0.5': ['--dropout_p', '0.5'], 'p0.7': ['--dropout_p', '0.7'], 'p0.9': ['--dropout_p', '0.9'],
     'u128': ['--num_units', '128'], 'u512': ['--num_units', '512'], 'l1': ['--num_layers', '1'], 'l3': ['--num_layers', '3'],
     'T0.5': ['--temperature', '0.5'], 'T0.33': ['--temperature', '0.33'], 'T0.25': ['--temperature', '0.25'], 'T0.2': ['--temperature', '0.2'],
@@ -48,34 +48,34 @@ CONFIGS = {
     'wide': ['--mmd_sigmas', '0.05', '0.1', '0.2', '0.35', '0.5'],
     'mid': ['--mmd_sigmas', '0.02', '0.05', '0.1', '0.2', '0.35'],
     'xwide': ['--mmd_sigmas', '0.1', '0.2', '0.5', '1', '2'],  # dense (linear-head) latents: unit vectors ~1.4 apart
-    'mmd0': ['--mmd_weight', '0'], 'mmd1': ['--mmd_weight', '1'],  # MMD weight tuning (2026-11-26)
+    'mmd0': ['--mmd_weight', '0'], 'mmd1': ['--mmd_weight', '1'],  # MMD weight tuning 
     'mmd3': ['--mmd_weight', '3'], 'mmd10': ['--mmd_weight', '10'], 'mmd30': ['--mmd_weight', '30'], 'mmd100': ['--mmd_weight', '100'],
-    ## teacher-ensemble options (2026-11-11: SCENA-style ensembling of the teachers; Themes A, C, G)
+    ## teacher-ensemble options (2026-11-11: SCENA-style ensembling of the teachers; teacher ensembling)
     'otsoft': ['--ot_ensemble', 'softmax'], 'otfused': ['--ot_ensemble', 'fused'], 'kdfused': ['--kd_ensemble', 'fused'],
     'wuni': ['--teacher_weights', 'uniform'], 'wloso': ['--teacher_weights', 'loso'],
     ## 2026-11-28: teacher weights = averaged per-dataset oracle stacks (avg_oracle_weights.py)
     'wavg': ['--teacher_weights', 'loso', '--weights_dir', os.path.join(OUTPATH, 'student_regime', 'ensemble_diag_avgoracle')], 'wtriad': ['--teacher_weights', 'triad'],
     'worc': ['--teacher_weights', 'oracle'], 'otpub': ['--ot_ensemble', 'published'], 'fraw': ['--fuse_raw'],
-    ## composition mismatch (R2.1 / R3.3): microglia / immune nuclei absent from the target's ATAC training nuclei only
+    ## composition mismatch: microglia / immune nuclei absent from the target's ATAC training nuclei only
     'noMicATAC': ['--drop_train_celltypes', 'Microglia', 'Micro', 'immune', 'Micro P2RY12 APBB1IP', 'Micro P2RY12 GLDN', 'Micro P2RY12 CCL3',
                   'Macro F13A1 COLEC12', 'T SKAP1 CD247', '--drop_train_modality', 'atac'],
-    ## source-only cell type (R2.1 / R3.3): microglia / immune nuclei absent from all the target's training nuclei (both modalities), while
+    ## source-only cell type (composition mismatch): microglia / immune nuclei absent from all the target's training nuclei (both modalities), while
     ## every teacher has seen them; scored on the shared types (celltype_withheld.py, microglia excluded from both modalities)
     'noMic': ['--drop_train_celltypes', 'Microglia', 'Micro', 'immune', 'Micro P2RY12 APBB1IP', 'Micro P2RY12 GLDN', 'Micro P2RY12 CCL3',
               'Macro F13A1 COLEC12', 'T SKAP1 CD247', '--drop_train_modality', 'both'],
-    ## Theme H (R2.6): explicit batch correction on the student (batch key auto: donor; MDD sequencing batch; synthetic batch)
+    ## batch effects: explicit batch correction on the student (batch key auto: donor; MDD sequencing batch; synthetic batch)
     'badv0.1': ['--batch_adv', '0.1'], 'badv0.3': ['--batch_adv', '0.3'], 'badv1': ['--batch_adv', '1'],
     'bmmd3': ['--batch_mmd', '3'], 'bmmd10': ['--batch_mmd', '10'], 'bmmd30': ['--batch_mmd', '30'],
-    ## scaling sweep (R1.8 / R2.5 / R3.5): at most N target training nuclei per modality
+    ## scaling sweep (scalability): at most N target training nuclei per modality
     'n2500': ['--max_train_cells', '2500'], 'n5000': ['--max_train_cells', '5000'], 'n10000': ['--max_train_cells', '10000'],
     'n20000': ['--max_train_cells', '20000'],
 }
 ## teacher sets of the multi-teacher variants (target -> [(leaf source directory, extra arguments)]):
 ##   eclare      the 3 other brain datasets (published ECLARE setting)
-##   eclare2     every 2-teacher subset of them (R3.2: performance vs number / subset of teachers)
-##   eclare3     every 3-teacher subset (MDD: R3.2 performance vs number of teachers up to 4)
-##   eclareseed  3 seeds of one source as 3 teachers (R2.4: teacher multiplicity without data diversity)
-##   eclaredeg   the 3 teachers with one of them replaced by a teacher trained on shuffled pairs (R3.1: noisy teacher data)
+##   eclare2     every 2-teacher subset of them (teacher weighting: performance vs number / subset of teachers)
+##   eclare3     every 3-teacher subset (MDD: teacher weighting performance vs number of teachers up to 4)
+##   eclareseed  3 seeds of one source as 3 teachers (teacher multiplicity without data diversity)
+##   eclaredeg   the 3 teachers with one of them replaced by a teacher trained on shuffled pairs (teacher data quality: noisy teacher data)
 DEG_DIR = os.path.join(OUTPATH, f'clip_teacher_shuf{ID}')
 NOMIC_DIR = os.path.join(OUTPATH, f'clip_teacher_nomic{ID}')  # teachers trained without microglia / immune nuclei
 EP20_DIR = os.path.join(OUTPATH, f'clip_teacher_ep20{ID}')  # teachers trained for 20 epochs (early-stopped)
@@ -144,7 +144,7 @@ def main():
     fh = open(os.path.join(a.root, 'sweep.log'), 'a')
     env = dict(os.environ, OUTPATH=OUTPATH, PYTHONNOUSERSITE='1', OPENBLAS_NUM_THREADS='4', OMP_NUM_THREADS='4', MKL_NUM_THREADS='4',
                CUDA_DEVICE_ORDER='PCI_BUS_ID')
-    env.setdefault('ZS_INPUTS', os.path.join(OUTPATH, 'zeroshot_inputs')); env.setdefault('DATAPATH', '/home/mcb/users/dmannk/scMultiCLIP/data')
+    env.setdefault('ZS_INPUTS', os.path.join(OUTPATH, 'zeroshot_inputs')); env.setdefault('DATAPATH', os.environ.get('DATAPATH', ''))
     teacher_dir = os.path.join(OUTPATH, f'clip_teacher_nat{ID}')
 
     train_q, score_q = [], []

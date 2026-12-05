@@ -2,7 +2,7 @@ import scanpy as sc
 import pandas as pd
 import os
 
-datapath = "/home/dmannk/projects/def-liyue/dmannk/data/Cortex_Velmeshev"
+datapath = os.path.join(os.environ['DATAPATH'], 'Cortex_Velmeshev')
 atac_datapath = os.path.join(datapath, 'atac')
 rna_datapath = os.path.join(datapath, 'rna')
 

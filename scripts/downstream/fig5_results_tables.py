@@ -1,5 +1,5 @@
 """
-Summary tables of the Fig. 5d / 5e / 5g case - control results (2026-12-04, user request), as PNG + CSV:
+Summary tables of the Fig. 5d / 5e / 5g case - control results, as PNG + CSV:
   1. fig5_results_robust      pre-specified analyses on all donors, adjusted for age, PMI, pH (+ late-fusion meta-analysis of the
                               two sexes for EGR1: inverse-variance fixed effect of the per-sex estimates; no pooled-sex model)
   2. fig5_results_descriptive fragile analyses (unadjusted, donor subsets, single branches, single clusters) for descriptive use
@@ -12,7 +12,7 @@ os.environ.setdefault('MPLBACKEND', 'Agg')
 import numpy as np, pandas as pd, matplotlib.pyplot as plt
 from scipy.stats import norm, chi2, t as tdist
 
-DIR = os.path.join(os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs'), 'downstream', 'dev_mdd', 'branch',
+DIR = os.path.join(os.environ['OUTPATH'], 'downstream', 'dev_mdd', 'branch',
                    'fig5_final', 'Lw01e8s0_off', 'joint9_r0.113')
 SEX = {'female': 'Female', 'male': 'Male'}
 

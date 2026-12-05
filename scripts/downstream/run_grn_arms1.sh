@@ -1,7 +1,7 @@
 #!/bin/bash
 # first GRN arms (resume), four at a time
 cd "$(dirname "$0")"
-OUT=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs}/downstream/mdd_grn
+OUT=${OUTPATH:?set OUTPATH}/downstream/mdd_grn
 ARMS=(
   "P1s0 --model eclare_mdd_16103846:0 --dropout on --seed 0"
   "P2 --model eclare_mdd_16103846:0 --dropout off"

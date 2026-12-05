@@ -1,5 +1,5 @@
 """
-Inputs of the harness version of the Fig. 4 students (user request 2026-11-29: Fig. 4 retrained with the harness code, like Figs 2-3), in addition
+Inputs of the harness version of the Fig. 4 students (Fig. 4 retrained with the harness code, like Figs 2-3), in addition
 to prepare_inputs.py / prepare_native.py. Idempotent; existing inputs are not touched.
   raw/Cortex_Velmeshev_{rna,atac}.h5ad  raw counts of the 709,372 RNA and 284,907 ATAC nuclei on the published student features (9584 genes x
                                          66620 peaks of data/Cortex_Velmeshev/*_9584_by_66620.h5ad, layers['counts']; same nuclei and order,

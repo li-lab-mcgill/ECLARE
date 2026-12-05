@@ -1,12 +1,12 @@
 """
-Fig. 2 model choice (user decision 2026-11-16): updated KD-CLIP / ECLARE students scored with dropout OFF at inference (eval mode), two
+Fig. 2 model choice : updated KD-CLIP / ECLARE students scored with dropout OFF at inference (eval mode), two
 training families x OT ensembling rules, on the native-protocol grid (run_cleanpass.sh):
   no dropout   P0 = p0+mmd10+mid       dropout 0, modality MMD 10 (RBF bandwidths 0.02-0.35)
   clean pass   P2 = clean+mmd10+mid    dropout 0.3 in training, modality MMD 10 on a dropout-free forward pass (as the Fig. 4 KL student)
   rules        argmax OT (current code), consensus OT (raw mean of the teacher cosines), LOSO consensus OT (+ LOSO weights in the KD mixture)
 1-FOSCTTM in its original formulation (ties counted as matches), as reported in the manuscript.
-Tables: paired targets (4 targets x 3 replicates), MDD (3 replicates), number of teachers (R3.2), lambda (R1.3 / R3.4), scaling (MDD;
-R1.8 / R2.5 / R3.5), latent health (active units, nuclei on shared points; rescore_ties.collapse_stats).
+Tables: paired targets (4 targets x 3 replicates), MDD (3 replicates), number of teachers (teacher weighting), lambda (loss ablation / label-free selection), scaling (MDD;
+scalability), latent health (active units, nuclei on shared points; rescore_ties.collapse_stats).
   python summarize_fig2_candidates.py -> $OUTPATH/student_regime/fig2_candidates.md, fig2_candidates_long.csv
 """
 import os
@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 from rescore_ties import collapse_stats
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 SR = os.path.join(OUTPATH, 'student_regime')
 FAM = {'no dropout': 'p0+mmd10+mid', 'clean pass': 'clean+mmd10+mid'}
 RULES = {'argmax OT': '', 'consensus OT': '+otfused+fraw', 'LOSO consensus OT': '+otfused+fraw+wloso'}
@@ -115,7 +115,7 @@ def main():
         ref[scope] = rows
         md += [f'## {"Paired targets (4 targets x 3 replicates)" if scope == "paired" else "MDD (3 replicates; no pairing metric)"}', '',
                md_table(rows), '']
-    ## ---- number of teachers (R3.2): k = 1 (KD-CLIP mean), 2 (all 2-teacher subsets), 3; consensus OT
+    ## ---- number of teachers (teacher weighting): k = 1 (KD-CLIP mean), 2 (all 2-teacher subsets), 3; consensus OT
     rows = []
     for fam, F in FAM.items():
         r = {'family': fam}
@@ -126,8 +126,8 @@ def main():
                     r[f'k{k}_{c}'] = per_target(df, [c])[c]
                 r[f'k{k}_n'] = len(df)
         rows.append(r)
-    md += ['## Number of teachers (R3.2; consensus OT; paired targets, reps 0-2)', '', md_table(rows), '']
-    ## ---- lambda (R1.3 / R3.4): ECLARE LOSO consensus (reps 0-2), KD-CLIP (rep 0)
+    md += ['## Number of teachers (teacher weighting; consensus OT; paired targets, reps 0-2)', '', md_table(rows), '']
+    ## ---- lambda (loss ablation / label-free selection): ECLARE LOSO consensus (reps 0-2), KD-CLIP (rep 0)
     rows = []
     for fam, F in FAM.items():
         for model, stem, reps in [('ECLARE (LOSO consensus OT)', f'eclare_{F}+otfused+fraw+wloso', [0, 1, 2]), ('KD-CLIP', f'kdclip_{F}', [0])]:
@@ -138,7 +138,7 @@ def main():
                     long.append(df.assign(model=model, family=fam, rule=f'lambda {lam}'))
                     df = df.assign(lf=0.5 * (df.ilisi + df.pair))
                     rows.append({'model': model, 'family': fam, 'lambda': lam, 'n': len(df), **per_target(df, M + ['lf']).to_dict()})
-    md += ['## Lambda (R1.3 / R3.4): loss = lambda KD + (1 - lambda) OT-CLIP; lambda 0 = OT-CLIP only, 1 = KD only; lf = 0.5 iLISI + '
+    md += ['## Lambda (loss ablation / label-free selection): loss = lambda KD + (1 - lambda) OT-CLIP; lambda 0 = OT-CLIP only, 1 = KD only; lf = 0.5 iLISI + '
            '0.5 1-FOSCTTM (label-free)', '', md_table(rows), '']
     ## ---- scaling (MDD, LOSO consensus OT, rep 0): chosen Fig. 2 model (no dropout; user 2026-11-17) and the clean-pass family
     for famname, F in [('no dropout (Fig. 2 model)', 'p0+mmd10+mid'), ('clean pass', 'clean+mmd10+mid')]:

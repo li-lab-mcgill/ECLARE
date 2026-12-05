@@ -13,7 +13,7 @@ from argparse import ArgumentParser
 import numpy as np
 import pandas as pd
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 ID = '08111004'
 METRICS = ['pair', 'ilisi', 'nmi', 'ari', 'asw']
 

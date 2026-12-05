@@ -1,5 +1,5 @@
 """
-Fig. 5 branch search (2026-11-30): which KD-CLIP student / inference mode recreates the published Fig. 5b L2/3 and L4-6 branches of the
+Fig. 5 branch search : which KD-CLIP student / inference mode recreates the published Fig. 5b L2/3 and L4-6 branches of the
 MDD ExN nuclei (two branches from a common low-pseudotime root), as close as possible to the published embedding.
 
 Arms are given as <name>=<job>:<mode> (job = output folder of a KD-CLIP MDD student, e.g. kd_clip_mdd_dmLw003s0; 'PUB' = stored published

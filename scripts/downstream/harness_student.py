@@ -1,9 +1,9 @@
 """
-Harness students (benchmark_zeroshot/students/student_native.py --save_model) in the downstream analyses (user request 2026-11-24: one model
+Harness students (benchmark_zeroshot/students/student_native.py --save_model) in the downstream analyses (one model
 family for the benchmarks and the downstream figures, instead of separately trained package students).
 
 A harness student carries its own preprocessing (EclarePrep fitted on its target training nuclei) and expects raw counts of the target
-features. embed_all() embeds every nucleus of the target from the harness raw cache ($ZS_INPUTS/raw/<target>_{rna,atac}.h5ad; MDD: all
+features. embed_all embeds every nucleus of the target from the harness raw cache ($ZS_INPUTS/raw/<target>_{rna,atac}.h5ad; MDD: all
 156,911 RNA and 201,456 ATAC nuclei, barcodes identical to mdd_data/*_17563_by_100000.h5ad) in inference mode (dropout off) and stores the
 L2-normalised latents next to the model (<leaf>/latents_all_nuclei.npz). The downstream pipelines then look the nuclei up by barcode
 (common.load_student('harness:<leaf>') / common.embed), so the pipelines themselves are unchanged.
@@ -22,7 +22,7 @@ LATENTS = 'latents_all_nuclei.npz'
 
 
 def zs_inputs():
-    return os.environ.get('ZS_INPUTS', os.path.join(os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs'), 'zeroshot_inputs'))
+    return os.environ.get('ZS_INPUTS', os.path.join(os.environ['OUTPATH'], 'zeroshot_inputs'))
 
 
 def load_model(leaf, device='cpu'):
@@ -45,7 +45,7 @@ def embed_all(leaf, target=None, device='cpu', chunk=20000):
     target = target or ck['target']
     out = {}
     if ck.get('package_inputs'):  # student trained on the package feature files (student_native.py --package_inputs): embed from them as stored
-        datapath = os.environ.get('DATAPATH', '/home/mcb/users/dmannk/scMultiCLIP/data')
+        datapath = os.environ['DATAPATH']
         for m, mod in [('rna', 0), ('atac', 1)]:
             a = ad.read_h5ad(os.path.join(datapath, target, f"{m}_{ck['package_inputs']['student_features']}.h5ad"), backed='r')
             assert list(a.var_names.astype(str)) == list(ck['genes' if m == 'rna' else 'peaks'])

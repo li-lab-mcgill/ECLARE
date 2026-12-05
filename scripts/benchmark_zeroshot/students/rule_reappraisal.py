@@ -1,5 +1,5 @@
 """
-Plain vs LOSO consensus OT (and argmax) reappraisal (user request 2026-11-24): one table set from every harness leaf of the rule comparison.
+Plain vs LOSO consensus OT (and argmax) reappraisal : one table set from every harness leaf of the rule comparison.
   clean   full teacher set (paired targets: the 3 other brain datasets; MDD: the 4 brain datasets), reps 0-2
   k       number of teachers: k = 1 (KD-CLIP, rule-free), every k-subset (eclare2, eclare3), full set
   broken  one teacher replaced by a degraded variant (shuf: trained on shuffled pairs; ctswap: every coarse class paired with the ATAC of
@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import wilcoxon
 
-OUTPATH = os.environ.get('OUTPATH', '/home/mcb/users/dmannk/scMultiCLIP/outputs')
+OUTPATH = os.environ['OUTPATH']
 SR = os.path.join(OUTPATH, 'student_regime')
 OUT = os.path.join(SR, 'rule_reappraisal')
 DATASETS = ['DLPFC_Anderson', 'Midbrain_Adams', 'DLPFC_Ma', 'PFC_Zhu']

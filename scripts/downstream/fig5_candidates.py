@@ -1,5 +1,5 @@
 """
-Fig. 5 candidate embeddings (2026-11-13): which KD-CLIP student embeddings give a healthy (non-collapsed) PFC_Zhu x MDD ExN
+Fig. 5 candidate embeddings : which KD-CLIP student embeddings give a healthy (non-collapsed) PFC_Zhu x MDD ExN
 co-embedding that looks as much as possible like the published Fig. 5b.
 
 Every arm is embedded on the 27,099 published Fig. 5 nuclei and processed with the published recipe (dev_mdd.build_graph: PCA 30,

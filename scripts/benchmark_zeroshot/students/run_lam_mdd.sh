@@ -2,8 +2,8 @@
 ## MDD lambda grid (canvas notes 2026-11-23: lambda figure with absolute values and KD-CLIP on MDD), both student families, reps 0-2.
 ## Resumable: regime_sweep.py skips finished leaves.   bash run_lam_mdd.sh "1 2 3 4 5 7 8"
 HERE=$(cd "$(dirname "$0")" && pwd)
-export OUTPATH=${OUTPATH:-/home/mcb/users/dmannk/scMultiCLIP/outputs} ZS_INPUTS=${ZS_INPUTS:-/home/mcb/users/dmannk/scMultiCLIP/outputs/zeroshot_inputs}
-export DATAPATH=/home/mcb/users/dmannk/scMultiCLIP/data PYTHONNOUSERSITE=1 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
+export OUTPATH=${OUTPATH:?set OUTPATH} ZS_INPUTS=${ZS_INPUTS:-$OUTPATH/zeroshot_inputs}
+export DATAPATH=${DATAPATH:?set DATAPATH} PYTHONNOUSERSITE=1 MKL_THREADING_LAYER=GNU CUDA_DEVICE_ORDER=PCI_BUS_ID
 PY=~/.conda/envs/eclare_env/bin/python
 G=$1
 P0='p0+mmd10+mid'; P2='clean+mmd10+mid'
