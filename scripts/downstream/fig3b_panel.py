@@ -29,7 +29,9 @@ plt.rcParams.update({'font.size': 8, 'axes.spines.top': False, 'axes.spines.righ
 
 ## 2026-12-04 canvas note (fig3d-c15, applied to 3b and 3d alike): larger markers (area 14 + 2.4 x overlap before) and denser hatching
 ## ('/////' before), so the hatch of non-Bonferroni-significant dots is visible.
-HATCH = '//////////'
+## 2026-12-05 (PI meeting): tests that are not significant are shown as light grey dots (sized by overlap, as the others) instead of empty cells, and a key explains the
+## solid / hatched / tiny-dot encoding (dotplot_keys.py, shared with Fig. 3D, the SI module scores and GREAT).
+from dotplot_keys import HATCH, ns_dot, sig_legend
 
 
 def osize(n):
@@ -61,11 +63,13 @@ def main():
     ## compact layout : no title (background and hatching rule go to the caption). 2026-12-03 (canvas note "less tall"):
     ## axes 0.33 in per cell type x AX_H in (same axes width and x limits as Fig. 3d, so the cell-type ticks line up), size legend and
     ## colour bar side by side on the right
-    W, H, R = 0.33 * len(cts), AX_H, 1.3
+    W, H, R = 0.33 * len(cts), AX_H, 2.35
     fig = plt.figure(figsize=(W + R, H))
     ax = fig.add_axes([0.0, 0.0, W / (W + R), 1.0])
     sig = df[df.padj < 0.05]
     v = -np.log10(sig.padj.clip(lower=1e-10)); vmax = max(4, float(v.max()))
+    for _, r in df[~(df.padj < 0.05)].iterrows():
+        ns_dot(ax, cts.index(r.celltype), sexes.index(r.sex), osize(r.overlap))
     for _, r in sig.iterrows():
         x, y = cts.index(r.celltype), sexes.index(r.sex)
         s = osize(r.overlap)
@@ -81,6 +85,8 @@ def main():
               labelspacing=0.55, handletextpad=0.3, borderaxespad=0.0)
     cax = fig.add_axes([(W + 0.55) / (W + R), 0.08, 0.06 / (W + R), 0.84])
     cb = fig.colorbar(sc_, cax=cax); cb.set_label('-log10 adj. p', fontsize=6); cb.ax.tick_params(labelsize=5.5, length=2, pad=1)
+    sig_legend(fig, f'Bonferroni\np < 0.05 ({N_GROUPS} groups)', 'adj. p < 0.05,\nnot Bonferroni', 'n.s.', loc='center left',
+               bbox_to_anchor=((W + 1.05) / (W + R), 0.5), labelspacing=0.9)
     for ext in ['png', 'pdf']:
         fig.savefig(os.path.join(out, f'fig3b_expressed_bg{sfx}.{ext}'), dpi=300, bbox_inches='tight')
 

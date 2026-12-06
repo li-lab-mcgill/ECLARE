@@ -111,6 +111,8 @@ def plot(outpath, arm):
     import matplotlib.pyplot as plt
     plt.rcParams.update({'font.size': 8, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.linewidth': 0.6, 'pdf.fonttype': 42})
     cts, sexes = list(CELLTYPES), list(SEXES)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from dotplot_keys import ns_dot, sig_legend
 
     W, H, RR = 0.33 * len(cts), 0.95, 1.3   # as Fig. 3b (fig3b_panel.py, 2026-12-03 layout)
 
@@ -164,12 +166,15 @@ def plot(outpath, arm):
                                  edgecolors='#202020', linewidths=0.5, zorder=3)
                 if r.bonferroni >= 0.05:
                     ax.scatter(x, y, s=size(r.hits), facecolors='none', edgecolors='white', hatch='//////////', linewidths=0, zorder=4)
-            ## 2026-12-04: no grey crosses for n.s. groups (style of Fig. 3b / 3d, canvas note fig3d-c15)
+            else:   ## 2026-12-05: n.s. groups as light grey dots sized by hits (dotplot_keys.py, as Fig. 3B / 3D)
+                ns_dot(ax, x, y, size(r.hits))
         frame(ax)
         ref = sorted({max(1, int(round(hmax * f, -1))) for f in (0.25, 0.5, 1.0)})
         for n in ref:
             ax.scatter([], [], s=size(n), c='#bbbbbb', edgecolors='#202020', linewidths=0.5, label=str(n))
         side(fig, ax, sc_, '-log10 adj. p', 'gene hits')
+        sig_legend(fig, f'Bonferroni\np < 0.05 ({len(GROUPS)} groups)', 'adj. p < 0.05,\nnot Bonferroni', 'n.s.', loc='center left',
+                   bbox_to_anchor=((W + 1.05) / (W + RR), 0.5), labelspacing=0.9)
         for ext in ['png', 'pdf']:
             fig.savefig(os.path.join(gd, f'supfig_great.{ext}'), dpi=300, bbox_inches='tight')
         plt.close(fig)

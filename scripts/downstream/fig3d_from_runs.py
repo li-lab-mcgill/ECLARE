@@ -29,7 +29,10 @@ AX_W, AX_H = 0.33 * 7, 0.95   # inches per axes, as Fig. 3b (fig3b_panel.py)
 
 ## 2026-12-04 canvas note (fig3d-c15): no grey crosses for p >= 0.05 (as Fig. 3b), larger markers, denser hatching (same hatch as 3b).
 ## --old_style restores the 2026-12-03 render (crosses, area 8 + 12|t|, hatch '/////').
-STYLE = dict(crosses=False, s0=14, s1=20, hatch='//////////')
+STYLE = dict(crosses=False, s0=14, s1=20, hatch='//////////', ns=True)
+## 2026-12-05 (PI meeting; user): tests with p >= 0.05 are drawn as light grey dots on the same |t| size scale instead of empty cells,
+## with a key for solid / hatched / n.s. (dotplot_keys.py, shared with Fig. 3B and GREAT).
+from dotplot_keys import ns_dot, sig_legend
 
 
 def tsize(t):
@@ -48,6 +51,8 @@ def draw_t(ax, e, label, cts, sexes, xlabels):
                     ax.scatter(x, y, s=tsize(r.t), facecolors='none', edgecolors='white', hatch=STYLE['hatch'], linewidths=0, zorder=4)
             elif g in e.index and STYLE['crosses']:
                 ax.scatter(x, y, s=18, marker='+', color='#9a9a9a', linewidths=0.8, zorder=2)
+            elif g in e.index and STYLE['ns']:
+                ns_dot(ax, x, y, tsize(e.loc[g, 't']))
     ax.set_xticks(range(len(cts))); ax.set_xticklabels(cts if xlabels else [], fontsize=7)
     ax.set_yticks(range(len(sexes))); ax.set_yticklabels(sexes, fontsize=7); ax.tick_params(length=2, pad=1.5)
     ax.set_xlim(-0.6, len(cts) - 0.4); ax.set_ylim(-0.6, len(sexes) - 0.4)
@@ -67,7 +72,7 @@ def main():
     ap.add_argument('--old_style', action='store_true', help='2026-12-03 style: grey crosses for p >= 0.05, smaller markers')
     a = ap.parse_args()
     if a.old_style:
-        STYLE.update(crosses=True, s0=8, s1=12, hatch='/////')
+        STYLE.update(crosses=True, s0=8, s1=12, hatch='/////', ns=False)
     from statsmodels.stats.multitest import multipletests
     R = os.path.join(OUTPATH, 'downstream', 'mdd_enrichment', 'runs_eval')
     m = pd.read_csv(os.path.join(R, 'modules_long.csv')); m = m[m.run == a.run].copy()
@@ -92,7 +97,7 @@ def main():
     ## marker area proportional to |t|; colour legend (direction) and size legend (|t|) stacked vertically on the right
     ncol = 2 if a.si else 1
     nrow = (len(terms) + ncol - 1) // ncol
-    W, H, GAPY, GAPX, R, TOP = AX_W, AX_H, 0.42, 0.75, 1.0, 0.2
+    W, H, GAPY, GAPX, R, TOP = AX_W, AX_H, 0.42, 0.75, (1.0 if a.old_style else 1.95), 0.2
     FW = ncol * W + (ncol - 1) * GAPX + R; FH = TOP + nrow * H + (nrow - 1) * GAPY
     fig = plt.figure(figsize=(FW, FH))
     for i, t in enumerate(terms):
@@ -109,6 +114,9 @@ def main():
                  label=str(v)) for v in (2, 4, 8)]
     fig.legend(handles=h2, frameon=False, fontsize=5.5, loc='upper left', bbox_to_anchor=(lx, 0.5 - 0.02 * (8 / FH)), title='|t|', title_fontsize=6,
                handletextpad=0.3 if a.old_style else 0.8, labelspacing=0.7 if a.old_style else 1.0, borderaxespad=0.0)
+    if STYLE['ns']:
+        sig_legend(fig, 'BH q < 0.05', 'p < 0.05,\nq \u2265 0.05', 'n.s. (p \u2265 0.05)', loc='center left',
+                   bbox_to_anchor=(lx + 0.95 / FW, 0.5), labelspacing=0.9)
     for ext in ['png', 'pdf']:
         fig.savefig(os.path.join(out, f'{tag}.{ext}'), dpi=300, bbox_inches='tight', facecolor='white')
     print('family', fam)

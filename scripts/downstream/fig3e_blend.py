@@ -248,9 +248,17 @@ def main():
     cmap0 = F.CMAP
     for cname in NODE_CMAPS:
         F.CMAP = cmap0 if cname == 'bluered' else truncated(cname)
-        F.TF_LABEL_COLOR = '#0b0b0b' if cname == 'bluered' else 'white'  # user 2026-11-23: black on blue/red, white on PRGn
+        ## 2026-12-05 (PI meeting): white labels with a dark outline were hard to read on the purple TF nodes; PRGn labels are now plain
+        ## black or white, whichever contrasts more with the node fill (WCAG switch at relative luminance 0.179), no outline.
+        ## --tf_outline_labels restores the 2026-12-03 style (white, 1.0 pt dark outline).
         from matplotlib import patheffects
-        F.TF_LABEL_EFFECTS = None if cname == 'bluered' else [patheffects.withStroke(linewidth=float(_arg('--tf_outline', 1.0)), foreground='#2b1d33')]  # dark outline (1.6 until 2026-12-03)
+        if cname == 'bluered':
+            F.TF_LABEL_COLOR, F.TF_LABEL_EFFECTS = '#0b0b0b', None   # user 2026-11-23: black on blue/red
+        elif '--tf_outline_labels' in sys.argv:
+            F.TF_LABEL_COLOR = 'white'
+            F.TF_LABEL_EFFECTS = [patheffects.withStroke(linewidth=float(_arg('--tf_outline', 1.0)), foreground='#2b1d33')]
+        else:
+            F.TF_LABEL_COLOR, F.TF_LABEL_EFFECTS, F.TF_LABEL_LUM = None, None, 0.179
         fig = plt.figure(figsize=FIG, facecolor=F.BG); ax = fig.add_axes(AX)
         F.draw(ax, net, lfc, {}, 1, const_width=True, tf_order=o, tg_order=ORD)
         for l in list(ax.lines):
@@ -261,7 +269,9 @@ def main():
         sm = plt.cm.ScalarMappable(cmap=F.CMAP, norm=F.NORM)
         cax = fig.add_axes([bb.x1 + 0.03, bb.y0 + 0.62 * bb.height, 0.018, 0.28 * bb.height])
         cb = fig.colorbar(sm, cax=cax)
-        cb.set_label('log2 fold change\n(MDD vs control)', fontsize=6.5, color='#52514e'); cb.ax.tick_params(labelsize=6, length=2)
+        ## 2026-12-05 (PI meeting): horizontal title above the colour bar instead of a rotated axis label
+        cax.set_title('log2 fold change\n(MDD vs control)', fontsize=6.5, color='#52514e', loc='left', pad=4, linespacing=1.1)
+        cb.ax.tick_params(labelsize=6, length=2)
         nodes = [Line2D([0], [0], marker='D', ls='', mfc='#f0efec', mec='#52514e', ms=6, label='TF'),
                  Line2D([0], [0], marker='o', ls='', mfc='#f0efec', mec='#52514e', ms=6, label='target gene')]
         fam = [Line2D([0], [0], color=strand[k], lw=3, label=FAM_LABELS[k]) for k in ['EGR', 'AP-1', 'other']]
@@ -272,6 +282,7 @@ def main():
     F.CMAP = cmap0
     F.TF_LABEL_COLOR = None
     F.TF_LABEL_EFFECTS = None
+    F.TF_LABEL_LUM = 0.25
     F.ECOL.update(ecol0)
     print('written to', os.path.join(F.SUB, 'bundled'))
 

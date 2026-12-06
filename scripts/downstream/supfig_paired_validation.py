@@ -4,6 +4,9 @@ statistics stamps; numbers go to the caption and to the CSV written next to the 
   (a) Part A, agreement: Spearman, across brainSCOPE enhancer-target links, between the link correlation computed from ECLARE-paired
       MDD excitatory neurons (female donors; one value per student seed) and the one computed from truly paired excitatory neurons of
       DLPFC_Anderson / DLPFC_Ma (mean of the half-split true-pairing estimates); random pairings of the same MDD nuclei as reference.
+      With the permutation null of part_a_permutation_null.py (--null_dir; default paired_grn/perm_null): grey violins = 1,000 random
+      pairings within condition, dots = the five ECLARE students, for case + control metacells together and for case metacells only;
+      without it, the five random arms (--random) as dots.
   (b) Part A, sign: share of the supported links (brainSCOPE enhancer-target links whose MDD link correlation exceeds, with the same
       sign, the 99.9th percentile of random-pairing |r| in all 5 ECLARE students = the Fig. 3e rule) whose sign is the same in the
       paired data. The links behind the 61 network edges (the subset whose TF and target are DE) and the 97.5th / 4-of-5 rule are
@@ -100,6 +103,8 @@ def main():
     p.add_argument('--random', nargs='+', default=[f'C{i}' for i in range(5)])
     p.add_argument('--compare', default='', help='optional comparison set NAME=arm1,arm2,... (internal versions only)')
     p.add_argument('--tag', default='')
+    p.add_argument('--null_dir', default=os.path.join(OUTPATH, 'downstream', 'paired_grn', 'perm_null'),
+                   help='outputs of part_a_permutation_null.py (panel A null); ignored if absent')
     a = p.parse_args()
     sets = {'ECLARE': a.arms}
     if a.compare:
@@ -108,8 +113,10 @@ def main():
     A, S = part_a(sets, a.random)
     B = part_b()
 
+    null_f = os.path.join(a.null_dir, 'null_agreement.csv')
+    use_null = os.path.exists(null_f) and not a.compare
     fig = plt.figure(figsize=(7.2, 2.7))
-    gs = fig.add_gridspec(1, 3, width_ratios=[1.0, 0.8, 1.55], wspace=0.55)
+    gs = fig.add_gridspec(1, 3, width_ratios=[1.3 if use_null else 1.0, 0.8, 1.5], wspace=0.55)
     rng = np.random.default_rng(0)
     cols = {'ECLARE': ECL, 'random': RNDC}
     if a.compare:
@@ -119,17 +126,40 @@ def main():
 
     ## (a) agreement per pairing (dots = the five ECLARE students / five random pairings; line = their mean)
     ax = fig.add_subplot(gs[0, 0])
-    w = 0.8 / len(order)
-    for i, t in enumerate(TARGETS):
-        for j, name in enumerate(order):
-            x0 = i + (j - (len(order) - 1) / 2) * w
-            v = A[(A.target == t) & (A.set == name) & (A.arm != 'mean of set')].rho.values
-            ax.scatter(x0 + rng.uniform(-w * 0.18, w * 0.18, len(v)), v, s=12, color=cols[name], alpha=0.8, lw=0, zorder=3)
-            ax.plot([x0 - w * 0.32, x0 + w * 0.32], [v.mean()] * 2, color=cols[name], lw=1.8, zorder=4)
+    if use_null:
+        ## grey violins: 1,000 random pairings within condition; blue: the five ECLARE students (line = mean); per dataset, case +
+        ## control metacells together ('pooled', as in the main analysis) and case metacells only
+        nul = pd.read_csv(null_f)
+        obs = pd.read_csv(os.path.join(a.null_dir, 'observed_agreement.csv'))
+        scopes = [('pooled', 'all'), ('Case', 'case')]
+        xs, xl = [], []
+        for i, t in enumerate(TARGETS):
+            for j, (sc, lab) in enumerate(scopes):
+                x0 = i * 2.6 + j
+                nv = nul[(nul.target == t) & (nul.scope == sc)].rho.values
+                vp = ax.violinplot(nv, positions=[x0], widths=0.7, showextrema=False)
+                for b in vp['bodies']:
+                    b.set_facecolor(RNDC); b.set_edgecolor('none'); b.set_alpha(0.45)
+                q95 = np.quantile(nv, 0.95)
+                ax.plot([x0 - 0.2, x0 + 0.2], [q95, q95], color=RNDC, lw=1.0, zorder=3)
+                v = obs[(obs.target == t) & (obs.scope == sc) & (obs.arm.isin(a.arms))].rho.values
+                ax.scatter(x0 + rng.uniform(-0.09, 0.09, len(v)), v, s=12, color=ECL, alpha=0.85, lw=0, zorder=4)
+                ax.plot([x0 - 0.25, x0 + 0.25], [v.mean()] * 2, color=ECL, lw=1.8, zorder=5)
+                xs.append(x0); xl.append(lab)
+            ax.text(i * 2.6 + 0.5, -0.12, TLAB[t].replace('_', '\n'), transform=ax.get_xaxis_transform(), ha='center', va='top', fontsize=8)
+        ax.set_xticks(xs); ax.set_xticklabels(xl); ax.set_xlim(-0.6, 2.6 * (len(TARGETS) - 1) + 1.6)
+    else:
+        w = 0.8 / len(order)
+        for i, t in enumerate(TARGETS):
+            for j, name in enumerate(order):
+                x0 = i + (j - (len(order) - 1) / 2) * w
+                v = A[(A.target == t) & (A.set == name) & (A.arm != 'mean of set')].rho.values
+                ax.scatter(x0 + rng.uniform(-w * 0.18, w * 0.18, len(v)), v, s=12, color=cols[name], alpha=0.8, lw=0, zorder=3)
+                ax.plot([x0 - w * 0.32, x0 + w * 0.32], [v.mean()] * 2, color=cols[name], lw=1.8, zorder=4)
+        ax.set_xticks(range(len(TARGETS))); ax.set_xticklabels(xt); ax.set_xlim(-0.55, len(TARGETS) - 0.45)
     ax.axhline(0, color='#bdbdbd', lw=0.6, zorder=1)
-    ax.set_xticks(range(len(TARGETS))); ax.set_xticklabels(xt); ax.set_xlim(-0.55, len(TARGETS) - 0.45)
     ax.set_ylabel('agreement with paired-data\nlink correlations (Spearman)')
-    ax.text(-0.42, 1.04, 'A', transform=ax.transAxes, fontsize=10, fontweight='bold')
+    ax.text(-0.30 if use_null else -0.42, 1.04, 'A', transform=ax.transAxes, fontsize=10, fontweight='bold')
 
     ## (b) sign agreement of the supported links at the Fig. 3e rule (random pairings support no link at this rule)
     ax = fig.add_subplot(gs[0, 1])
@@ -165,7 +195,7 @@ def main():
     hs = [plt.Rectangle((0, 0), 1, 1, color=cols[n], label=lab_set.get(n, n)) for n in order]
     hs += [Line2D([], [], marker='o', ls='', color=DCOL[t], markersize=5, label=t) for t in TARGETS]
     hs += [Line2D([], [], color='#52514e', lw=1.6, ls=(0, (3, 1.5)), label='(C) true pairing, independent half')]
-    fig.legend(handles=hs, ncol=5, frameon=False, fontsize=8, loc='upper center', bbox_to_anchor=(0.5, -0.03), handlelength=1.8,
+    fig.legend(handles=hs, ncol=5, frameon=False, fontsize=8, loc='upper center', bbox_to_anchor=(0.5, -0.06 if use_null else -0.03), handlelength=1.8,
                columnspacing=1.2)
     for ext in ['png', 'pdf']:
         fig.savefig(os.path.join(out, f'supfig_paired_validation{a.tag}.{ext}'), dpi=300, bbox_inches='tight', facecolor='white')

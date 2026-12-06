@@ -39,6 +39,7 @@ CMAP = LinearSegmentedColormap.from_list('div', ['#2a78d6', '#f0efec', '#e34948'
 BG = '#ffffff'
 TF_LABEL_EFFECTS = None  # e.g. [patheffects.withStroke(linewidth=1.6, foreground='#2b1d33')] for an outlined label
 TF_LABEL_COLOR = None  # None = white on dark fills, dark otherwise; or a fixed colour for every TF label
+TF_LABEL_LUM = 0.25  # relative-luminance switch of the automatic label colour (white below, dark above)
 R_TF, R_TG = 0.55, 1.0
 
 
@@ -178,7 +179,7 @@ def draw(ax, net, lfc, support, n_sets, title=None, small=False, tf_order=None, 
         ax.scatter(*pos[t], s=s_tf, marker='D', c=[fill], edgecolors=ECOL[fam(t)], linewidths=1.6, zorder=3)
         ## no TF singled out in bold (user 2026-11-23); white label on dark fills (relative luminance < 0.25)
         lum = 0.2126 * fill[0] ** 2.2 + 0.7152 * fill[1] ** 2.2 + 0.0722 * fill[2] ** 2.2
-        ax.text(*pos[t], t, ha='center', va='center', fontsize=fs - 1.5, color=TF_LABEL_COLOR or ('white' if lum < 0.25 else '#0b0b0b'), zorder=4,
+        ax.text(*pos[t], t, ha='center', va='center', fontsize=fs - 1.5, color=TF_LABEL_COLOR or ('white' if lum < TF_LABEL_LUM else '#0b0b0b'), zorder=4,
                 path_effects=TF_LABEL_EFFECTS)
     lim = 1.5
     ax.set_xlim(-lim, lim); ax.set_ylim(-1.32, 1.32) if len(tgs) <= 30 else ax.set_ylim(-lim, lim); ax.set_aspect('equal'); ax.axis('off')

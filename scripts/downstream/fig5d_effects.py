@@ -4,7 +4,7 @@ Candidate Fig. 5d : donor-level case - control effects behind Fig. 5e and 5g, fe
   top     5e ordinal pseudotime, joint RNA + ATAC model ('joint LMM + age + PMI + pH')
   bottom  5g EGR1 eRegulon score, RNA (gene-based) nuclei, SD units ('RNA-only LMM + age + PMI + pH')
 Point = estimate, bar = 95% CI. Default: no statistics on the panel (figure-style rule); numbers go in the caption.
---annotate (user question 2026-12-03): nominal p and Bonferroni-adjusted p (x 2 sexes) above each estimate -> fig5d_effects_annot.*
+--annotate (user question 2026-12-03): nominal p above each estimate (Bonferroni-adjusted p removed 2026-12-05, user) -> fig5d_effects_annot.*
 --sex female|male (2026-12-04, user canvas note fig5d-fx: female results in the main Fig. 5d, male results in the SI): one sex per
   panel, same figure size so both panels keep the vertical space of the two-sex version -> fig5d_effects[_annot]_<sex>.*
   python fig5d_effects.py [--dir <variant>] [--annotate] [--sex female|male]  -> <dir>/fig5d_effects[_annot][_<sex>].{png,pdf}
@@ -41,7 +41,7 @@ def main():
             ax.plot(r.effect, y, 'o', ms=9, color=col, mec='white', mew=1.2, zorder=3)
             if a.annotate:
                 f = lambda v: f'{v:.2f}' if v >= 0.1 else f'{v:.3f}'
-                ax.text(r.effect, y - 0.22, f'p = {f(r.p)}, p$_{{Bonf}}$ = {f(min(1.0, 2 * r.p))}', ha='center', va='bottom', fontsize=9.5, color=col,
+                ax.text(r.effect, y - 0.22, f'p = {f(r.p)}', ha='center', va='bottom', fontsize=9.5, color=col,
                         bbox=dict(facecolor='white', edgecolor='none', pad=0.5), zorder=4)
         ax.axvline(0, color='#8a877f', lw=1, ls='--', zorder=0)
         ax.set_yticks(range(len(sexes))); ax.set_yticklabels([s[1] for s in sexes])
@@ -90,7 +90,7 @@ def shared_sd(a):
             ax.plot(r.effect / scale, y, 'o', ms=9, color='k', mec='white', mew=1.2, zorder=3)
             if a.annotate:
                 f = lambda v: f'{v:.2f}' if v >= 0.1 else f'{v:.3f}'
-                ax.text(0, y - 0.2, f'p = {f(r.p)}, p$_{{Bonf}}$ = {f(min(1.0, 2 * r.p))}', ha='center', va='bottom',   # centred on the axis
+                ax.text(0, y - 0.2, f'p = {f(r.p)}', ha='center', va='bottom',   # centred on the axis
                         fontsize=8.5, color='k', bbox=dict(facecolor='white', edgecolor='none', pad=0.3), zorder=4)
     ax.axvline(0, color='#8a877f', lw=1, ls='--', zorder=0)
     ax.set_yticks(range(len(rows))); ax.set_yticklabels([r[2] for r in rows], fontsize=10, linespacing=1.0)
