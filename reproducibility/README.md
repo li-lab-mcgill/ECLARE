@@ -12,8 +12,8 @@ Two levels:
 
 1. Install the manuscript environment ([`envs/manuscript/`](../envs/README.md)) and this repository (`pip install -e . --no-deps`).
    The GREAT step also needs the `rgreat_env` R environment (`envs/baselines/rgreat_env.yml`).
-2. Download the reproducibility bundle from Zenodo ("ECLARE reproducibility bundle", see the Key Resources Table of the article)
-   and unpack it (31 GiB). Its `outputs/` folder has the layout of the original output folder and `data/` holds the processed
+2. Obtain the reproducibility bundle (31 GiB) and unpack it. Its deposit on Zenodo is forthcoming; until then, the bundle is
+   available from the lead contact of the article upon request. Its `outputs/` folder has the layout of the original output folder and `data/` holds the processed
    public data files that some steps read (gene-set files, GENCODE annotation, MDD and Cortex_Velmeshev matrices); `MANIFEST.tsv`
    lists every file with its size, SHA-256 checksum and role (with the first step that reads it).
 3. Run
