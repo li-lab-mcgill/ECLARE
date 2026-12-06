@@ -11,7 +11,7 @@ suppressPackageStartupMessages({
 })
 
 # ---- Paths ----
-DATAPATH <- "/Users/dmannk/cisformer/data/mdd_data"
+DATAPATH <- "$DATAPATH/mdd_data"
 h5ad_path <- file.path(DATAPATH, "mdd_atac_broad_sub_14814.h5ad")
 #rds_path <- file.path(DATAPATH, "ArchR_Subcluster_by_peaks_updated.rds")
 celltype_key <- "most_common_cluster"

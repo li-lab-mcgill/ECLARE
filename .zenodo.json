@@ -1,0 +1,18 @@
+{
+  "title": "ECLARE: multi-teacher contrastive learning via ensemble distillation for diagonal integration of single-cell multi-omic data (software)",
+  "upload_type": "software",
+  "license": "BSD-3-Clause",
+  "description": "Source code of ECLARE (Python package eclare-sc), with the scripts that reproduce the figures and tables of the revised manuscript and tutorial notebooks.",
+  "creators": [
+    {"name": "Mann-Krzisnik, Dylan", "affiliation": "McGill University; Mila - Quebec AI Institute"},
+    {"name": "Chawla, Anjali", "affiliation": "Douglas Institute, McGill University"},
+    {"name": "Turecki, Gustavo", "affiliation": "Douglas Institute, McGill University"},
+    {"name": "Nagy, Corina", "affiliation": "Douglas Institute, McGill University"},
+    {"name": "Li, Yue", "affiliation": "McGill University; Mila - Quebec AI Institute"}
+  ],
+  "keywords": ["single-cell multi-omics", "diagonal integration", "knowledge distillation", "contrastive learning", "optimal transport"],
+  "related_identifiers": [
+    {"identifier": "10.1101/2025.01.24.634799", "relation": "isSupplementTo", "scheme": "doi"},
+    {"identifier": "10.5281/zenodo.14794845", "relation": "references", "scheme": "doi"}
+  ]
+}

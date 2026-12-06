@@ -1,0 +1,41 @@
+site_name: ECLARE
+site_description: Multi-teacher contrastive learning via ensemble distillation for diagonal integration of single-cell multi-omic data
+repo_url: https://github.com/li-lab-mcgill/ECLARE
+exclude_docs: |
+  tutorials/src/
+  tutorials/tutorial_outputs/
+  __pycache__/
+  tutorials/*.py
+  tutorials/README.md
+theme:
+  name: material
+  features: [navigation.sections, content.code.copy]
+nav:
+  - Home: index.md
+  - Installation: installation.md
+  - Tutorials:
+      - Quickstart: tutorials/01_quickstart.ipynb
+      - Student options: tutorials/02_student_options.ipynb
+      - Downstream analyses: tutorials/03_downstream.ipynb
+  - API reference: api.md
+  - Reproducing the manuscript: reproducibility.md
+plugins:
+  - search
+  - mkdocs-jupyter:
+      execute: false
+      include_source: true
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            show_source: false
+            members_order: source
+markdown_extensions:
+  - tables
+  - admonition
+  - toc
+  - pymdownx.snippets:
+      base_path: ['.']
+      check_paths: true

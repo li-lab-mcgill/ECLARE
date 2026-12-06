@@ -4,7 +4,7 @@ import numpy as np
 from anndata import AnnData
 from scipy.sparse import csr_matrix
 
-datapath = "/home/dmannk/projects/def-liyue/dmannk/data/Roussos_lab"
+datapath = os.path.join(os.environ['DATAPATH'], 'Roussos_lab')
 atac_datapath = os.path.join(datapath, 'atac', 'GSE204682%5Fcount%5Fmatrix.RDS')
 rna_datapath = os.path.join(datapath, 'rna', 'GSE204683%5Fcount%5Fmatrix.RDS')
 

@@ -11,11 +11,11 @@ hostname = socket.gethostname()
 
 if 'narval' in hostname:
     os.environ['machine'] = 'narval'
-    datapath = '/home/dmannk/projects/def-liyue/dmannk/data/PD_Adams_et_al'
+    datapath = os.path.join(os.environ['DATAPATH'], 'PD_Adams_et_al')
 
 elif 'Dylan' in hostname:
     os.environ['machine'] = 'local'
-    datapath = "/Users/dmannk/cisformer/workspace/PD_Adams_et_al/"
+    datapath = os.path.join(os.environ['DATAPATH'], 'PD_Adams_et_al/')
 
 ## Get (meta) data from GEO
 gse = GEOparse.get_GEO(geo='GSE193688')

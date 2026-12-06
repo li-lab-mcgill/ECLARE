@@ -1,15 +1,30 @@
 import torch
 import torch.nn as nn
-from optuna.distributions import CategoricalDistribution, FloatDistribution
-from coral_pytorch.layers import CoralLayer
+try:  # Optuna is optional (extra 'package'): the hyperparameter tables only need objects carrying the search spaces
+    from optuna.distributions import CategoricalDistribution, FloatDistribution
+except ImportError:
+    class CategoricalDistribution:
+        def __init__(self, choices):
+            self.choices = tuple(choices)
+
+        def __repr__(self):
+            return f'CategoricalDistribution(choices={self.choices})'
+
+    class FloatDistribution:
+        def __init__(self, low, high, log=False, step=None):
+            self.low, self.high, self.log, self.step = low, high, log, step
+
+        def __repr__(self):
+            return f'FloatDistribution(low={self.low}, high={self.high}, log={self.log}, step={self.step})'
 
 import numpy as np
 from copy import deepcopy
 import glob
 
 import os
+from eclare import config as _config
 
-from eclare.data_utils import PrintableLambda
+from eclare._utils import PrintableLambda
 
 class MCDropout(nn.Dropout):
     def forward(self, input):
@@ -76,9 +91,30 @@ class CLIP(nn.Module):
         num_layers          = hparams['num_layers']
         dropout_p           = hparams['dropout_p']
 
+        ## position of dropout in the final encoder layer, relative to its ReLU: 'after_relu' (default) or 'before_relu'
+        final_dropout_position = hparams.get('final_dropout_position', 'after_relu')
+        assert final_dropout_position in ['after_relu', 'before_relu'], f'Unknown final_dropout_position: {final_dropout_position}'
+
+        ## activation of the final encoder layer: 'relu' (default, as published) or 'none' (linear output before the L2 normalisation;
+        ## avoids the sparse, one-hot latents that ReLU + L2 gives students trained without dropout)
+        final_activation = hparams.get('final_activation', 'relu')
+        assert final_activation in ['relu', 'none'], f'Unknown final_activation: {final_activation}'
+
         ## encoders
-        rna_encoder     = [nn.Linear(n_genes, num_units), nn.ReLU(), nn.Dropout(p=dropout_p)] + (num_layers-1) * [nn.Linear(num_units, num_units), nn.ReLU(), nn.Dropout(p=dropout_p)]
-        atac_encoder    = [nn.Linear(n_peaks, num_units), nn.ReLU(), nn.Dropout(p=dropout_p)] + (num_layers-1) * [nn.Linear(num_units, num_units), nn.ReLU(), nn.Dropout(p=dropout_p)]
+        def encoder_layers(n_features):
+            layers = []
+            for layer_idx in range(num_layers):
+                layers.append(nn.Linear(n_features if layer_idx == 0 else num_units, num_units))
+                if (layer_idx == num_layers - 1) and (final_activation == 'none'):
+                    layers += [nn.Dropout(p=dropout_p)]
+                elif (layer_idx == num_layers - 1) and (final_dropout_position == 'before_relu'):
+                    layers += [nn.Dropout(p=dropout_p), nn.ReLU()]
+                else:
+                    layers += [nn.ReLU(), nn.Dropout(p=dropout_p)]
+            return layers
+
+        rna_encoder     = encoder_layers(n_genes)
+        atac_encoder    = encoder_layers(n_peaks)
 
         self.rna_to_core = nn.Sequential(*rna_encoder)
         self.atac_to_core = nn.Sequential(*atac_encoder)
@@ -137,6 +173,7 @@ class CLIP(nn.Module):
             
 class ORDINAL(CLIP):
     def __init__(self, n_peaks, n_genes, ordinal_classes_df, shared_coral_layer=False, **hparams):
+        from coral_pytorch.layers import CoralLayer  # optional dependency (ordinal models only)
         super().__init__(n_peaks, n_genes, **hparams)
         num_units = hparams.get('num_units', 256)
 
@@ -302,7 +339,7 @@ def load_CLIP_and_ECLARE_model(student_model_path, best_multiclip_idx, device='c
     student_model_args_dict = torch.load(student_model_path, map_location=device)
 
     clip_job_id = student_model_args_dict['args'].clip_job_id
-    model_paths = glob(os.path.join(os.environ['OUTPATH'], f'clip_{clip_job_id}/PFC_Zhu/**/{best_multiclip_idx}/model.pt'))
+    model_paths = glob(os.path.join(_config.outpath(), f'clip_{clip_job_id}/PFC_Zhu/**/{best_multiclip_idx}/model.pt'))
 
     teacher_models = {}
     for model_path in model_paths:  

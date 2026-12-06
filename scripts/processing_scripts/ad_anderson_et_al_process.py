@@ -4,7 +4,7 @@ import os
 from numpy import isin as np_isin
 
 ## set path to Alzheimer's data from Anderson et al.
-datapath = '/Users/dmannk/cisformer/workspace/AD_Anderson_et_al/snMultiome'
+datapath = os.environ.get('LOCAL_DATA', '.')
 
 ## Load data and metadata
 data = read_10x_h5(os.path.join(datapath, 'GSE214979_filtered_feature_bc_matrix.h5'))

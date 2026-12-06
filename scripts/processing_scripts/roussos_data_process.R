@@ -3,7 +3,7 @@
 library(Seurat)
 library(SeuratDisk)
 
-datapath <- "/home/dmannk/projects/def-liyue/dmannk/data/Roussos_lab"
+datapath <- "$DATAPATH/Roussos_lab"
 atac_datapath <- file.path(datapath, 'atac', 'GSE204682%5Fcount%5Fmatrix.RDS')
 rna_datapath <- file.path(datapath, 'rna', 'GSE204683%5Fcount%5Fmatrix.RDS')
 

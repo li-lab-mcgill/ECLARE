@@ -3,10 +3,12 @@ import os
 from copy import deepcopy
 from argparse import ArgumentParser
 import torch
+import numpy as np
 from glob import glob
 import optuna
 import socket
 import pickle
+import json
 
 import mlflow
 from mlflow import get_artifact_uri, MlflowClient
@@ -67,7 +69,74 @@ if __name__ == "__main__":
                         help='metric to optimize during hyperparameter tuning')
     parser.add_argument('--ignore_sources', nargs='+', type=str, default=[None],
                         help='List of sources to ignore')
+    parser.add_argument('--dropout_p', type=float, default=None,
+                        help='override default dropout probability of student (0 for no dropout)')
+    parser.add_argument('--final_dropout_position', type=str, default=None, choices=['after_relu', 'before_relu'],
+                        help='override position of dropout in final student encoder layer, relative to its ReLU')
+    parser.add_argument('--final_activation', type=str, default=None, choices=['relu', 'none'],
+                        help="activation of the final student encoder layer: 'relu' (default, as published) or 'none' (linear output before L2)")
+    parser.add_argument('--num_units', type=int, default=None,
+                        help='override default number of units of student encoders (e.g. 256 for MDD integration, as in 2025 runs)')
+    parser.add_argument('--num_layers', type=int, default=None,
+                        help='override default number of layers of student encoders (e.g. 2 for MDD integration, as in 2025 runs)')
+    parser.add_argument('--hparams_json', type=str, default=None,
+                        help='json file of student hyperparameters, applied on top of defaults and overrides (e.g. best hyperparameters of a previous tuning study)')
+    parser.add_argument('--fixed_temperatures', action='store_true', default=False,
+                        help='fix student, teacher and teacher-weight temperatures at 1 rather than learning them (as in 2025 MDD runs)')
+    parser.add_argument('--distil_lambda', type=float, default=None,
+                        help='override default weight of distillation loss vs alignment loss (e.g. 0.1, as in 2025 MDD runs)')
+    parser.add_argument('--student_full_features', action='store_true', default=False,
+                        help='for KD-CLIP on unaligned targets (e.g. MDD), train student on full target features (genes_by_peaks_str of unaligned target data) rather than features aligned with the teacher')
+    parser.add_argument('--eval_every', type=int, default=1,
+                        help='evaluate on validation data every N epochs (and at the last epoch)')
+    parser.add_argument('--legacy_train_mode_validation', action='store_true', default=False,
+                        help='validate in train mode (dropout on) and return a train-mode student, as the original code did '
+                             '(sets the alignment-loss scale from dropout-noised embeddings); pass it to reproduce the Fig. 4 / Fig. 5 package students')
+    parser.add_argument('--en_lineage_only', action='store_true', default=False,
+                        help='keep only excitatory-neuron-lineage nuclei of PFC_Zhu / PFC_V1_Wang (applied unconditionally by the code of '
+                             '2025-10-06 to the release; pass it to reproduce models trained in that window, e.g. the Fig. 5 teacher and student)')
+    parser.add_argument('--mdd_exn_only', action='store_true', default=False,
+                        help='keep only ExN nuclei from MDD data')
+    parser.add_argument('--mdd_aux_source', type=str, default=None,
+                        help='MDD KD-CLIP with an aligned source (e.g. PFC_Zhu): also train on nuclei of this dataset (its files aligned to the '
+                             'MDD features), appended as unpaired RNA and ATAC nuclei to the student and teacher loaders. Unset: MDD nuclei only '
+                             '(default, as in 2025 runs)')
+    parser.add_argument('--mdd_aux_reps', type=str, default=None,
+                        help='with --mdd_aux_source: replication count per cell type of the auxiliary nuclei, e.g. '
+                             '"RG:4,IPC:4,EN-fetal-early:2,EN-fetal-late:1" (cell types not listed are left out; > 1 = upsampling by duplication)')
+    parser.add_argument('--mdd_upsample_csv', type=str, default=None,
+                        help='MDD with aligned features: csv (barcode, modality, reps) of MDD nuclei to duplicate in the student and teacher '
+                             'training data (e.g. the lowest ordinal-pseudotime decile x4; scripts/downstream/mdd_ordinal_scores.py). Unset: none')
+    parser.add_argument('--mdd_aux_pure_stride', type=int, default=None,
+                        help='with --mdd_aux_source: dataset-pure batches, one batch of auxiliary nuclei after every N batches of MDD nuclei '
+                             '(same pattern for RNA and ATAC, so OT pseudo-pairs stay within a dataset). Unset: batches mix both datasets')
+    parser.add_argument('--mmd_weight', type=float, default=None,
+                        help='weight of an optional modality-overlap term of the student loss: multi-scale RBF MMD between the student RNA and ATAC embeddings of a batch (unset or 0: no such term, as in 2025 runs)')
+    parser.add_argument('--mmd_sigmas', nargs='+', type=float, default=None,
+                        help='kernel widths of the MMD term (default: 0.02 0.05 0.1 0.2 0.35)')
+    parser.add_argument('--mmd_clean', action='store_true', default=False,
+                        help='compute the MMD term on a second, dropout-free forward pass of the student (only matters if dropout_p > 0)')
+    parser.add_argument('--batch_mmd', type=float, default=None,
+                        help='weight of an optional within-modality batch-correction term of the student loss: multi-scale RBF MMD between the '
+                             'embeddings of each batch label\'s nuclei and the other nuclei of the minibatch, per modality (kernel widths of '
+                             '--mmd_sigmas; on the dropout-free pass with --mmd_clean). Unset or 0: no such term (default, as in 2025 runs)')
+    parser.add_argument('--batch_mmd_keys', nargs='+', type=str, default=None,
+                        help='obs column(s) of the target nuclei holding the batch label for --batch_mmd: one key for both modalities, or the '
+                             'RNA key then the ATAC key (default: batch, i.e. the dataset\'s batch group used by the loaders, the donor). Prefer '
+                             'technical labels (library, chemistry, sequencing batch) where available: donor labels also carry biology')
+    parser.add_argument('--align_teacher_weighting', type=str, default=None, choices=['argmax', 'softmax', 'consensus'],
+                        help='OT-CLIP target of the student: OT plan of the most confident teacher per batch (argmax, default), softmax-weighted '
+                             'teachers\' plans, or one OT plan on the average of the teachers\' cosine similarities (consensus)')
+    parser.add_argument('--teacher_weights_json', type=str, default=None,
+                        help='json {teacher: weight}: fixed teacher weights for the KD mixture and the consensus OT target (e.g. LOSO weights '
+                             'fitted on held-out paired datasets, scripts/downstream/loso_teacher_weights.py); unset: as published')
+    parser.add_argument('--seed', type=int, default=None,
+                        help='random seed for torch and numpy (unset: unseeded, as in 2025 runs)')
     args = parser.parse_args()
+
+    if args.seed is not None:
+        torch.manual_seed(args.seed)
+        np.random.seed(args.seed)
     #args = parser.parse_known_args()[0]
 
     if torch.cuda.is_available():
@@ -149,7 +218,7 @@ if __name__ == "__main__":
     args_tmp = deepcopy(args)
 
     datasets_with_unaligned = ['DLPFC_Anderson', 'DLPFC_Ma', 'PFC_Zhu', 'PFC_V1_Wang', 'Cortex_Velmeshev', 'MDD']
-    if (target_dataset_og in datasets_with_unaligned) and (len(model_uri_paths) > 1):
+    if (target_dataset_og in datasets_with_unaligned) and ((len(model_uri_paths) > 1) or args.student_full_features or (args.source_dataset is None)):
         args_tmp.source_dataset = args.target_dataset
         args_tmp.target_dataset = None  # could be any dataset, specified to skip processing (or do further zero-shot tasks)
     elif (target_dataset_og in datasets_with_unaligned) and (len(model_uri_paths) == 1):
@@ -275,6 +344,45 @@ if __name__ == "__main__":
 
             hyperparameters = get_clip_hparams(context='student')
             default_hyperparameters = {k: hyperparameters[k]['default'] for k in hyperparameters}
+
+            ## student architecture overrides
+            if args.dropout_p is not None:
+                default_hyperparameters['dropout_p'] = args.dropout_p
+            if args.final_dropout_position is not None:
+                default_hyperparameters['final_dropout_position'] = args.final_dropout_position
+            if args.final_activation is not None:
+                default_hyperparameters['final_activation'] = args.final_activation
+            if args.num_units is not None:
+                default_hyperparameters['num_units'] = args.num_units
+            if args.num_layers is not None:
+                default_hyperparameters['num_layers'] = args.num_layers
+            if args.distil_lambda is not None:
+                default_hyperparameters['distil_lambda'] = args.distil_lambda
+            if args.fixed_temperatures:
+                T1 = float(np.log(np.expm1(1.)))  # temperatures are passed through softplus, so softplus(T1) = 1
+                default_hyperparameters.update(student_temperature=T1, teacher_temperature=T1, weights_temperature=T1, learn_temperatures=False)
+            if args.mmd_weight is not None:
+                default_hyperparameters['mmd_weight'] = args.mmd_weight
+                default_hyperparameters['mmd_clean'] = args.mmd_clean
+                if args.mmd_sigmas is not None:
+                    default_hyperparameters['mmd_sigmas'] = args.mmd_sigmas
+            if args.batch_mmd is not None:
+                default_hyperparameters['batch_mmd'] = args.batch_mmd
+                default_hyperparameters['mmd_clean'] = args.mmd_clean
+                if args.mmd_sigmas is not None:
+                    default_hyperparameters['mmd_sigmas'] = args.mmd_sigmas
+                if args.batch_mmd_keys is not None:
+                    default_hyperparameters['batch_mmd_keys'] = args.batch_mmd_keys
+            if args.align_teacher_weighting is not None:
+                default_hyperparameters['align_teacher_weighting'] = args.align_teacher_weighting
+            if args.teacher_weights_json is not None:
+                with open(args.teacher_weights_json) as f:
+                    default_hyperparameters['ensemble_weights'] = {k: float(v) for k, v in json.load(f).items() if not k.startswith('_')}
+                print(f"Fixed teacher weights: {default_hyperparameters['ensemble_weights']}")
+            if args.hparams_json is not None:
+                with open(args.hparams_json) as f:
+                    default_hyperparameters.update({k: v for k, v in json.load(f).items() if not k.startswith('_')})
+                print(f'Student hyperparameters from {args.hparams_json}: {default_hyperparameters}')
 
             if not args.tune_hyperparameters:
 

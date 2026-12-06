@@ -16,11 +16,11 @@ hostname = socket.gethostname()
 
 if 'narval' in hostname:
     os.environ['machine'] = 'narval'
-    datapath = '/home/dmannk/projects/def-liyue/dmannk/data/merged_data/roussos_AD_Anderson_et_al_PD_Adams_et_al_human_dlpfc'
+    datapath = os.path.join(os.environ['DATAPATH'], 'merged_data/roussos_AD_Anderson_et_al_PD_Adams_et_al_human_dlpfc')
 
 elif (hostname == 'MBP-de-Dylan.lan') or (hostname == 'MacBook-Pro-de-Dylan.local'):
     os.environ['machine'] = 'local'
-    datapath = '/Users/dmannk/cisformer/workspace/merged_data/roussos_AD_Anderson_et_al_PD_Adams_et_al_human_dlpfc'
+    datapath = os.environ.get('LOCAL_DATA', '.')
 
 
 if cuda_is_available():

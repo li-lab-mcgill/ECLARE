@@ -14,9 +14,14 @@ from coral_pytorch.dataset import levels_from_labelbatch, proba_to_label
 from coral_pytorch.losses import coral_loss
 
 from eclare.models import CLIP, SpatialCLIP, ORDINAL
-from eclare.losses_and_distances_utils import clip_loss, spatial_clip_loss, rbf_from_distance, Knowledge_distillation_fn
+from eclare.losses_and_distances_utils import clip_loss, spatial_clip_loss, rbf_from_distance, mmd_rbf_loss, batch_mmd_rbf_loss, Knowledge_distillation_fn
 from eclare.eval_utils import get_metrics, ordinal_metrics
 from eclare.data_utils import fetch_data_from_loader_light
+
+def is_eval_epoch(args, epoch, trial=None):
+    """Evaluate every args.eval_every epochs (default: every epoch) and at the last epoch. When tuning, intermediate values are reported to the pruner at these epochs"""
+    return ((epoch + 1) % getattr(args, 'eval_every', 1) == 0) or (epoch + 1 == args.total_epochs)
+
 
 def run_CLIP(
     args: Namespace,
@@ -38,6 +43,9 @@ def run_CLIP(
 
     model = CLIP(n_peaks=n_peaks, n_genes=n_genes, **params).to(device=device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.001, weight_decay=0.01)
+    ## optional teacher MMD term (clip_run.py --mmd_weight; default off = published teachers)
+    mmd_kwargs = dict(mmd_weight=float(params.get('mmd_weight', 0.) or 0.), mmd_sigmas=tuple(params.get('mmd_sigmas', None) or (0.02, 0.05, 0.1, 0.2, 0.35)),
+                      mmd_clean=bool(params.get('mmd_clean', False)))
     num_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
 
     # Log model parameters with MLflow
@@ -49,7 +57,7 @@ def run_CLIP(
     ## log initial valid loss
     with torch.inference_mode():
         model.eval()
-        valid_losses = clip_pass(rna_valid_loader, atac_valid_loader, model, None, teacher_temperature=params['teacher_temperature'])
+        valid_losses = clip_pass(rna_valid_loader, atac_valid_loader, model, None, teacher_temperature=params['teacher_temperature'], **mmd_kwargs)
         
         ## source performance metrics
         metrics = {}
@@ -71,12 +79,17 @@ def run_CLIP(
 
         ## optimize
         model.train()
-        train_losses = clip_pass(rna_train_loader, atac_train_loader, model, optimizer, teacher_temperature=params['teacher_temperature'])
+        train_losses = clip_pass(rna_train_loader, atac_train_loader, model, optimizer, teacher_temperature=params['teacher_temperature'], **mmd_kwargs)
+
+        ## only log training losses if not evaluating at this epoch
+        if not is_eval_epoch(args, epoch, trial):
+            mlflow.log_metrics({f'train_{k}': v for k, v in train_losses.items() if ~np.isnan(v)}, step=epoch+1)
+            continue
 
         ## evaluate
         with torch.inference_mode():
             model.eval()
-            valid_losses = clip_pass(rna_valid_loader, atac_valid_loader, model, None, teacher_temperature=params['teacher_temperature'])
+            valid_losses = clip_pass(rna_valid_loader, atac_valid_loader, model, None, teacher_temperature=params['teacher_temperature'], **mmd_kwargs)
 
 
         ## source performance metrics
@@ -228,7 +241,9 @@ def spatial_pass(rna_loader, model, device, optimizer):
     epoch_losses = {k: np.mean(v) for k, v in epoch_losses.items()}
     return epoch_losses
 
-def clip_pass(rna_loader, atac_loader, model, optimizer, teacher_temperature):
+def clip_pass(rna_loader, atac_loader, model, optimizer, teacher_temperature, mmd_weight=0., mmd_sigmas=(0.02, 0.05, 0.1, 0.2, 0.35), mmd_clean=False):
+    ## Optional modality-overlap term of the teacher loss (mmd_weight > 0; off by default = published teachers): multi-scale RBF MMD between
+    ## the RNA and ATAC embeddings of the batch, as for students (eclare_pass). mmd_clean: computed on a second, dropout-free forward pass.
 
     device = next(model.parameters()).device
     epoch_losses = {'clip_loss_rna': [], 'clip_loss_atac': [], 'recon_loss_rna': [], 'recon_loss_atac': [], 'tot_loss': []}
@@ -263,6 +278,18 @@ def clip_pass(rna_loader, atac_loader, model, optimizer, teacher_temperature):
         loss = 0.5 * (clip_loss_atac + clip_loss_rna)
         epoch_losses['clip_loss_rna'].append(clip_loss_rna.item())
         epoch_losses['clip_loss_atac'].append(clip_loss_atac.item())
+
+        if mmd_weight > 0:
+            if mmd_clean and model.training:
+                model.eval()
+                mmd_rna_latents, _ = model(rna_cells, modality=0)
+                mmd_atac_latents, _ = model(atac_cells, modality=1)
+                model.train()
+            else:
+                mmd_rna_latents, mmd_atac_latents = rna_latents, atac_latents
+            mmd_loss = mmd_rbf_loss(mmd_rna_latents, mmd_atac_latents, mmd_sigmas)
+            loss = loss + (mmd_weight * mmd_loss)
+            epoch_losses.setdefault('mmd_loss', []).append(mmd_loss.item())
 
         ## Reconstruction losses
         if model.decoder_loss:
@@ -363,11 +390,37 @@ def eclare_pass(
     optimizer,
     knowledge_distillation_fn,
     loop_order,
-    ordinal_model=None
+    ordinal_model=None,
+    mmd_weight=0.,
+    mmd_sigmas=(0.02, 0.05, 0.1, 0.2, 0.35),
+    mmd_clean=False,
+    ensemble_weights=None,
+    batch_mmd_weight=0.,
+    batch_mmd_keys=('batch',)
     ):
 
     # Extract datasets
     datasets = list(models.keys())
+
+    ## Optional within-modality batch MMD (off by default = published behaviour): obs column(s) of the target nuclei holding the batch
+    ## label, one key for both modalities or (RNA key, ATAC key); 'batch' = the dataset's batch_group of the loaders (donor)
+    batch_mmd_keys = tuple(batch_mmd_keys) if len(batch_mmd_keys) == 2 else (batch_mmd_keys[0],) * 2
+    def batch_codes(dat, key):
+        v = dat.obs[key]
+        v = v.cpu().numpy() if torch.is_tensor(v) else np.asarray(v)
+        return torch.as_tensor(pd.factorize(v)[0], device=device)
+
+    ## Optional teacher ensembling (off by default = published behaviour):
+    ##   knowledge_distillation_fn.align_teacher_weighting == 'consensus': the OT-CLIP target is one OT plan on the (weighted) average
+    ##   of the teachers' cosine similarity matrices of the batch, instead of the plan of one teacher;
+    ##   ensemble_weights ({teacher: weight}): fixed teacher weights, used for the consensus and for the KD mixture (instead of the
+    ##   confidence weights of distil_loss_weighting)
+    consensus = (knowledge_distillation_fn.align_teacher_weighting == 'consensus')
+    W = None
+    if ensemble_weights is not None:
+        W = torch.tensor([float(ensemble_weights[d]) for d in datasets], dtype=torch.float32)
+        W = W / W.sum()
+    check_alignment = consensus and not knowledge_distillation_fn.paired  # unpaired targets: teacher batches must hold the student's nuclei
 
     student_rna_iterator = iter(student_rna_iterator)
     student_atac_iterator = iter(student_atac_iterator)
@@ -418,6 +471,8 @@ def eclare_pass(
     epoch_distil_loss = {dataset: 0.0 for dataset in datasets+[target_dataset_og]}
     epoch_total_losses, epoch_align_loss = [{target_dataset_og: 0.0} for _ in range(2)]
     epoch_teacher_weights, epoch_teacher_T_weights = [{dataset: 0.0 for dataset in datasets} for _ in range(2)]
+    epoch_mmd_loss = 0.0
+    epoch_batch_mmd_loss = 0.0
 
     for outer in tqdm(outer_iterable):
 
@@ -442,6 +497,7 @@ def eclare_pass(
         distil_losses, distil_losses_T = [], []
         align_losses, align_losses_T = [], []
         offsets, offsets_T = [], []
+        teacher_cosines = []  # ATAC x RNA cosine similarities of each teacher (consensus OT only)
 
         for inner in (tqdm(inner_iterable, leave=False) if loop_order == 'datasets_first' else inner_iterable):
             dataset = outer if loop_order == 'datasets_first' else inner
@@ -455,6 +511,10 @@ def eclare_pass(
                     if not target_dataset_og in ['MDD', 'Cortex_Velmeshev']:
                         assert (student_rna_dat.obs_names == teacher_rna_dat.obs_names).all()
                         assert (student_atac_dat.obs_names == teacher_atac_dat.obs_names).all()
+                    elif check_alignment:
+                        match_rna = np.mean(np.asarray(student_rna_dat.obs_names) == np.asarray(teacher_rna_dat.obs_names))
+                        match_atac = np.mean(np.asarray(student_atac_dat.obs_names) == np.asarray(teacher_atac_dat.obs_names))
+                        assert (match_rna == 1) and (match_atac == 1), f'consensus OT: teacher {dataset} batch nuclei differ from the student batch (RNA {match_rna:.3f}, ATAC {match_atac:.3f} identical)'
 
                 except StopIteration:
                     # If any iterator runs out of data, continue to the next iteration
@@ -480,6 +540,8 @@ def eclare_pass(
             ## Ensure that the teacher latents are detached
             teacher_rna_latents = teacher_rna_latents.detach()
             teacher_atac_latents = teacher_atac_latents.detach()
+            if consensus:
+                teacher_cosines.append(torch.matmul(teacher_atac_latents, teacher_rna_latents.T))
 
             ## compute teacher losses
             distil_loss, distil_loss_T, align_loss_scaled, align_loss_T_scaled, offset, offset_T = \
@@ -493,8 +555,8 @@ def eclare_pass(
             offsets_T.append(offset_T)
 
             ## get "aggregated" losses for distillation and alignment
-            distil_loss = 0.5 * (distil_loss + distil_loss_T)
-            align_loss_scaled = 0.5 * (align_loss_scaled + align_loss_T_scaled)
+            distil_loss = 0.5 * (distil_loss.mean() + distil_loss_T.mean()) # average each direction separately, to support unequal RNA and ATAC batch sizes
+            align_loss_scaled = 0.5 * (align_loss_scaled.mean() + align_loss_T_scaled.mean())
 
             ## get teacher's total loss
             total_loss = (lambd * distil_loss) + ((1-lambd) * align_loss_scaled)
@@ -556,13 +618,46 @@ def eclare_pass(
             mean_distil_loss, teacher_weights, teacher_T_weights = \
                 knowledge_distillation_fn.distil_loss_weighting( distil_losses, distil_losses_T, (offsets - align_losses), (offsets_T - align_losses_T))
 
+            ## Fixed teacher weights for the KD mixture (optional)
+            if W is not None:
+                Wd = W.to(device)
+                mean_distil_loss = sum(Wd[k] * 0.5 * (distil_losses[k].mean() + distil_losses_T[k].mean()) for k in range(len(datasets)))
+                teacher_weights = teacher_T_weights = Wd.unsqueeze(1)
+
             ## Get student align loss
-            _, _, align_loss_scaled, _, _, _ = \
-                knowledge_distillation_fn(student_rna_latents, student_atac_latents, teacher_rna_latents, teacher_atac_latents, 'student', student_logits_scaling=None, teacher_logits_scaling=None)
+            if consensus:
+                align_loss_scaled = knowledge_distillation_fn.consensus_ot_clip_loss(student_rna_latents, student_atac_latents, teacher_cosines,
+                                                                                    None if W is None else W.to(device))
+            else:
+                _, _, align_loss_scaled, _, _, _ = \
+                    knowledge_distillation_fn(student_rna_latents, student_atac_latents, teacher_rna_latents, teacher_atac_latents, 'student', student_logits_scaling=None, teacher_logits_scaling=None)
 
 
         ## Compute total loss as convex combination of CLIP loss and average distillation loss
         total_loss = (lambd * mean_distil_loss) + ((1-lambd) * align_loss_scaled)
+
+        ## Optional modality-overlap term: MMD between the student's RNA and ATAC embeddings of the batch (off by default).
+        ## The distillation and alignment losses only involve RNA-ATAC similarities, hence constrain rankings across modalities but not overlap.
+        ## With dropout, the term can be computed on a second, dropout-free forward pass (mmd_clean), i.e. on the embeddings obtained at inference.
+        ## The optional batch MMD (batch_mmd_weight > 0) uses the same embeddings: within each modality, the nuclei of each batch label
+        ## are pulled onto the other nuclei of the minibatch (batch_mmd_rbf_loss).
+        if mmd_weight > 0 or batch_mmd_weight > 0:
+            if mmd_clean and student_model.training:
+                student_model.eval()
+                mmd_rna_latents, _ = student_model(student_rna_cells, modality=0)
+                mmd_atac_latents, _ = student_model(student_atac_cells, modality=1)
+                student_model.train()
+            else:
+                mmd_rna_latents, mmd_atac_latents = student_rna_latents, student_atac_latents
+        if mmd_weight > 0:
+            mmd_loss = mmd_rbf_loss(mmd_rna_latents, mmd_atac_latents, mmd_sigmas)
+            total_loss = total_loss + (mmd_weight * mmd_loss)
+            epoch_mmd_loss += mmd_loss.item()
+        if batch_mmd_weight > 0:
+            batch_mmd_loss = 0.5 * (batch_mmd_rbf_loss(mmd_rna_latents, batch_codes(student_rna_dat, batch_mmd_keys[0]), mmd_sigmas) +
+                                    batch_mmd_rbf_loss(mmd_atac_latents, batch_codes(student_atac_dat, batch_mmd_keys[1]), mmd_sigmas))
+            total_loss = total_loss + (batch_mmd_weight * batch_mmd_loss)
+            epoch_batch_mmd_loss += batch_mmd_loss.item()
 
         ## Save losses
         epoch_total_losses[target_dataset_og]   += total_loss.item()
@@ -594,6 +689,11 @@ def eclare_pass(
             metrics_dict[f'align_loss_{dataset}']   = epoch_align_loss[dataset] / num_batches
             metrics_dict[f'total_loss_{dataset}']   = epoch_total_losses[dataset] / num_batches
             
+    if mmd_weight > 0:
+        metrics_dict[f'mmd_loss_{target_dataset_og}'] = epoch_mmd_loss / num_batches
+    if batch_mmd_weight > 0:
+        metrics_dict[f'batch_mmd_loss_{target_dataset_og}'] = epoch_batch_mmd_loss / num_batches
+
     # Add weights_temperature to metrics
     metrics_dict['weights_temperature'] = knowledge_distillation_fn.get_temperature_scaling(
         knowledge_distillation_fn.weights_temperature
@@ -628,6 +728,11 @@ def run_ECLARE(
     n_genes = int(args.genes_by_peaks_str.split('_')[0])
     n_peaks = int(args.genes_by_peaks_str.split('_')[-1])
 
+    ## Validation passes run in eval mode (dropout off) and the student is returned in eval mode. The original code validated in train
+    ## mode (dropout on), which also set the alignment-loss scale from dropout-noised embeddings, and returned a train-mode model;
+    ## --legacy_train_mode_validation reproduces it (models trained with that code, e.g. the Fig. 4 / Fig. 5 package students).
+    legacy_train_mode = bool(params.get('legacy_train_mode_validation', getattr(args, 'legacy_train_mode_validation', False)))
+
     # Instantiate student model with optimized parameters
     if student_model is None:
         student_model = CLIP(n_peaks=n_peaks, n_genes=n_genes, **params).to(device=device)
@@ -637,8 +742,18 @@ def run_ECLARE(
     weights_temperature = params.get('weights_temperature', 0.01)
     student_temperature = params.get('student_temperature', 1)
     teacher_temperature = params.get('teacher_temperature', 1)
-    knowledge_distillation_fn = Knowledge_distillation_fn(device=device, student_temperature=student_temperature, teacher_temperature=teacher_temperature, paired=paired, weigh_distil_by_align_type='sample', weights_temperature=weights_temperature)
+    knowledge_distillation_fn = Knowledge_distillation_fn(device=device, student_temperature=student_temperature, teacher_temperature=teacher_temperature, paired=paired,
+        weigh_distil_by_align_type=params.get('weigh_distil_by_align_type', 'sample'), weights_temperature=weights_temperature,
+        learn_temperatures=params.get('learn_temperatures', True), align_teacher_weighting=params.get('align_teacher_weighting', 'argmax'))
     
+    # Optional modality-overlap (MMD) term of the student loss; mmd_weight = 0 (default) leaves the loss as published
+    mmd_kwargs = dict(mmd_weight=float(params.get('mmd_weight', 0.) or 0.), mmd_sigmas=tuple(params.get('mmd_sigmas', None) or (0.02, 0.05, 0.1, 0.2, 0.35)), mmd_clean=bool(params.get('mmd_clean', False)))
+    # Optional fixed teacher weights ({teacher: weight}) for the KD mixture and the consensus OT target (None: as published)
+    mmd_kwargs['ensemble_weights'] = params.get('ensemble_weights', None)
+    # Optional within-modality batch MMD (batch_mmd = 0, the default, leaves the loss as published)
+    mmd_kwargs['batch_mmd_weight'] = float(params.get('batch_mmd', 0.) or 0.)
+    mmd_kwargs['batch_mmd_keys'] = tuple(params.get('batch_mmd_keys', None) or ('batch',))
+
     # Create optimizer that includes both model and knowledge distillation function parameters
     all_params = list(student_model.parameters()) + list(knowledge_distillation_fn.parameters())
     optimizer = torch.optim.AdamW(all_params, lr=1e-3, weight_decay=0.01)
@@ -663,7 +778,8 @@ def run_ECLARE(
     ## Get metrics -- valid dataset
     with torch.inference_mode():
 
-        #student_model.eval()
+        if not legacy_train_mode:
+            student_model.eval()
 
         valid_losses = eclare_pass(
             args.target_dataset,
@@ -677,7 +793,8 @@ def run_ECLARE(
             None,
             knowledge_distillation_fn,
             loop_order,
-            ordinal_model=ordinal_model
+            ordinal_model=ordinal_model,
+            **mmd_kwargs
         )
 
         ## Update alignment loss scale
@@ -713,12 +830,19 @@ def run_ECLARE(
             optimizer,
             knowledge_distillation_fn,
             loop_order,
-            ordinal_model=ordinal_model
+            ordinal_model=ordinal_model,
+            **mmd_kwargs
         )
+
+        ## only log training losses if not evaluating at this epoch
+        if not is_eval_epoch(args, epoch, trial):
+            mlflow.log_metrics({f'train_{k}': v for k, v in train_losses.items() if ~np.isnan(v)}, step=epoch+1)
+            continue
 
         with torch.inference_mode():
 
-            #student_model.eval()
+            if not legacy_train_mode:
+                student_model.eval()
 
             valid_losses = eclare_pass(
                 args.target_dataset,
@@ -732,7 +856,8 @@ def run_ECLARE(
                 None,
                 knowledge_distillation_fn,
                 loop_order,
-                ordinal_model=ordinal_model
+                ordinal_model=ordinal_model,
+                **mmd_kwargs
             )
 
         # Add performance metrics from get_metrics
@@ -750,6 +875,8 @@ def run_ECLARE(
             if trial.should_prune():
                 raise TrialPruned()
 
+    if not legacy_train_mode:
+        student_model.eval()
     return student_model, metrics
 
 

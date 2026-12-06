@@ -14,10 +14,10 @@ hostname = socket.gethostname()
 
 if 'narval' in hostname:
     os.environ['machine'] = 'narval'
-    default_outdir = '/home/dmannk/scratch'
+    default_outdir = os.environ.get('SCRATCH', '.')
 elif 'Dylan' in hostname:
     os.environ['machine'] = 'local'
-    default_outdir = '/Users/dmannk/cisformer/outputs'
+    default_outdir = os.environ.get('LOCAL_DATA', '.')
 
 
 if __name__ == '__main__':

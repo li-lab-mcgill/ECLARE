@@ -79,7 +79,7 @@ if __name__ == '__main__':
         model_uris = f.read().strip().splitlines()
         model_uri = model_uris[0]
 
-    mlflow.set_tracking_uri('file:///home/mcb/users/dmannk/scMultiCLIP/ECLARE/mlruns')
+    mlflow.set_tracking_uri('file://' + os.path.join(os.environ['ECLARE_ROOT'], 'mlruns'))
     ordinal_model = mlflow.pytorch.load_model(model_uri, device=device)
 
     ## Extract model metrics from MLflow
@@ -297,9 +297,9 @@ if __name__ == '__main__':
         sc.pl.umap(target_ordinal_atac, color='pseudotime', cmap='viridis', ax=axes[1, 3], show=False, size=size)
         
         # Add row labels (a, b)
-        axes[0, 0].text(-0.15, 1.1, 'a', transform=axes[0, 0].transAxes, 
+        axes[0, 0].text(-0.15, 1.1, 'A', transform=axes[0, 0].transAxes, 
                        fontsize=20, fontweight='bold', va='top', ha='right')
-        axes[0, 2].text(-0.15, 1.1, 'b', transform=axes[0, 2].transAxes, 
+        axes[0, 2].text(-0.15, 1.1, 'B', transform=axes[0, 2].transAxes, 
                        fontsize=20, fontweight='bold', va='top', ha='right')
         
         # Add modality labels
@@ -307,7 +307,7 @@ if __name__ == '__main__':
         axes[1, 0].set_ylabel(f'ATAC - MAE: {model_metrics["valid_mae_atac"]:.2f}', fontsize=16, fontweight='bold')
         
         # add suptitle
-        fig.suptitle(f'a. {source_dataset} - b. {target_dataset}', fontsize=20, fontweight='bold')
+        fig.suptitle(f'A. {source_dataset} - B. {target_dataset}', fontsize=20, fontweight='bold')
         
         # Increase tick label sizes
         for ax_row in axes:

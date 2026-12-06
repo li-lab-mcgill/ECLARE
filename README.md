@@ -1,213 +1,97 @@
-# `ECLARE`: multi-teacher contrastive learning via ensemble distillation for diagonal integration of single-cell multi-omic data
+# ECLARE: multi-teacher contrastive learning via ensemble distillation for diagonal integration of single-cell multi-omic data
 
-This repository is dedicated to <ins>**E**</ins>nsemble knowledge distillation for <ins>**C**</ins>ontrastive <ins>**L**</ins>earning of <ins>**A**</ins>TAC and <ins>**R**</ins>NA <ins>**E**</ins>mbeddings, a.k.a. `ECLARE` :zap::cake:.
+**E**nsemble knowledge distillation for **C**ontrastive **L**earning of **A**TAC and **R**NA **E**mbeddings (ECLARE) integrates
+single-nucleus RNA-seq and ATAC-seq measured in *different* nuclei. Contrastive teacher models are trained on paired multiome
+datasets, where both modalities come from the same nuclei; a student model then learns, from the teachers' cross-modal
+similarities, to embed the RNA and ATAC nuclei of an unpaired dataset in one space. It combines soft distillation of the
+teachers' similarity distributions with an optimal-transport alignment computed on the teachers' consensus.
 
-The manuscript is currently available on [bioRxiv](https://doi.org/10.1101/2025.01.24.634799).
+<p align="center"><img src="docs/images/eclare_overview.png" alt="ECLARE overview" width="900"/></p>
 
-Methodological overview of ECLARE
+Preprint: Mann-Krzisnik D., Chawla A., Turecki G., Nagy C., Li Y. *bioRxiv* (2025), https://doi.org/10.1101/2025.01.24.634799
 
-<div style="display: flex; justify-content: center; margin: 36px 24px;">
-  <div style="background: white; padding: 20px; border-radius: 8px;">
-    <img src="fig1_landscape_no_alpha.png" alt="ECLARE Framework"/>
-  </div>
-</div>
-</details>
+## Installation
 
-<details>
-<summary>Installation</summary>
+```bash
+pip install "eclare-sc @ git+https://github.com/li-lab-mcgill/ECLARE"          # core: train, embed, save / load
+pip install "eclare-sc[metrics,tutorials] @ git+https://github.com/li-lab-mcgill/ECLARE"
+# uv users: uv pip install "eclare-sc[...] @ git+https://github.com/li-lab-mcgill/ECLARE"
+```
 
-1. First, clone the repository:
+The package is imported as `eclare`. It needs Python ≥ 3.9 and PyTorch ≥ 2.0 (install the PyTorch build that matches your CUDA
+first if needed). Optional extras: `metrics` (full metric set), `package` (original MLflow-based training scripts), `analysis`
+(the manuscript's downstream analyses), `tutorials`, `docs`, `dev`. The exact environment of the manuscript is in
+[`envs/`](envs/README.md).
 
-    ```bash
-    git clone https://github.com/li-lab-mcgill/ECLARE.git
-    cd ECLARE
-    ```
+## Quick start
 
-2. Create a virtual environment (use Python 3.9.6 for best reproducibility):
-    ```bash
-    python -m venv eclare_env
-    ```
+```python
+import anndata as ad
+import eclare
 
-3. Activate the virtual environment
-    
-    Windows
-    ```bash
-    eclare_env\Scripts\activate
-    ```
-    
-    macOS and Linux
-    ```bash 
-    source eclare_env/bin/activate
-    ```
+# unpaired target: RNA and ATAC nuclei need not correspond (raw counts)
+target_rna, target_atac = ad.read_h5ad("target_rna.h5ad"), ad.read_h5ad("target_atac.h5ad")
 
-    Git Bash on Windows
-    ```bash
-    source eclare_env/Scripts/activate
-    ```
+# paired multiome datasets (raw counts; RNA and ATAC rows are the same nuclei) -> one teacher each
+teachers = {}
+for name in ["DLPFC_Anderson", "DLPFC_Ma"]:
+    rna, atac = ad.read_h5ad(f"{name}_rna.h5ad"), ad.read_h5ad(f"{name}_atac.h5ad")
+    atac = eclare.harmonize_peaks(atac, target_atac.var_names)    # express peaks on the target's peak set
+    teachers[name] = eclare.train_teacher(rna, atac)
 
-4. Install the package:
-    For standard installation:
-    ```bash
-    pip install .
-    ```
+student = eclare.train_student(target_rna, target_atac, teachers, **eclare.RECOMMENDED_STUDENT)
+z_rna, z_atac = student.embed_rna(target_rna), student.embed_atac(target_atac)   # joint embedding
+student.save("student.pt")                                                          # eclare.load_model("student.pt")
+```
 
-    For editable installation (recommended for development):
-    ```bash
-    pip install -e .
-    ```
-</details>
+With one teacher the student is KD-CLIP; with several, ECLARE. `eclare.RECOMMENDED_STUDENT` holds the settings of the revised
+manuscript (no dropout, an MMD term between the RNA and ATAC embeddings, optimal-transport targets from the teachers' consensus).
+`eclare.metrics` provides 1-FOSCTTM, modality mixing and label-transfer accuracy.
 
-<details>
-<summary>Configuration</summary>
+## Tutorials
 
-Before running the application, you need to set up your configuration file. Follow these steps:
+Executed notebooks in [`tutorials/`](tutorials/README.md), on a small raw-count dataset of three public paired datasets of human
+prefrontal cortex:
 
-1. Copy the template configuration file:
+1. [Quickstart](tutorials/01_quickstart.ipynb): feature harmonisation, teachers, an ECLARE student, evaluation, visualisation.
+2. [Student options](tutorials/02_student_options.ipynb): KD-CLIP vs ECLARE, teacher weighting, the MMD term, batch effects,
+   applying ECLARE to your own data.
+3. [Downstream analyses](tutorials/03_downstream.ipynb): cross-modal pairing, label transfer, enhancer–gene links.
 
-    ```bash
-    cp config/config_template.yaml config/config.yaml
-    ```
+## Reproducing the manuscript
 
-2. Edit `config.yaml` to suit your environment. Update paths and settings as necessary:
+[`reproducibility/`](reproducibility/README.md) maps every figure panel, supplementary figure and table of the revised manuscript
+to the script and command that produce it, and regenerates them from the deposited intermediate files
+(`python reproducibility/run_tier1.py --all`; all 47 steps verified against the stored results). The models can be retrained with the
+documented drivers: in the manuscript environment, retraining one model per figure family gave the stored models exactly, and the
+library function `eclare.train_student` reproduces a stored Fig. 2 student bit for bit.
 
-    ```yaml
-    active_environment: "local_directories"
+## Repository layout
 
-    local_directories:
-      outpath: "/your/custom/output/path"
-      datapath: "/your/custom/data/path"
-    ```
-</details>
+| Path | Content |
+|---|---|
+| `src/eclare/` | the library: `training` (teachers, students, embedding, checkpoints), `preprocessing`, `models`, `losses_and_distances_utils`, `metrics`, `eval_utils`, `config`; original package modules (`run_utils`, `setup_utils`, `data_utils`, `post_hoc_utils`) |
+| `tutorials/` | notebooks (sources in `tutorials/src/`) |
+| `reproducibility/` | figure-by-figure reproduction of the manuscript (Tier 1 steps, Tier 2 retraining, deposit manifest) |
+| `scripts/benchmark_zeroshot/` | benchmark harness: zero-shot and model-native benchmarks, baselines, KD-CLIP / ECLARE students (`students/`), batch-effect benchmark (`batch/`) |
+| `scripts/downstream/` | analyses and figures of the MDD GRN (Fig. 3), developmental (Fig. 4) and developmental-MDD (Fig. 5) studies |
+| `scripts/clip_scripts/`, `scripts/eclare_scripts/`, `scripts/kd_clip_scripts/`, `scripts/ordinal_scripts/` | original package training drivers (MLflow) |
+| `scripts/processing_scripts/` | preprocessing of the public datasets |
+| `envs/` | manuscript and baseline environments |
+| `tests/` | unit tests (`pytest`) |
 
-<details>
-<summary>Requirements</summary>
+Paths used by the scripts are read from `ECLARE_DATAPATH` / `ECLARE_OUTPATH` (or `DATAPATH` / `OUTPATH`), or from
+`~/.config/eclare/config.yaml` (see `src/eclare/config.py`).
 
-- Python ≥ 3.9 (3.9.6 for best reproducibility)
-- See `setup.py` for a complete list of dependencies
-</details>
+## Citation
 
-<details>
-<summary>Overview of ECLARE framework</summary>
+If you use ECLARE, please cite the article (see [`CITATION.cff`](CITATION.cff)).
 
----
+## License
 
+BSD 3-Clause (see [`LICENSE`](LICENSE)). Third-party baselines fetched by `scripts/benchmark_zeroshot/third_party/` keep their own
+licences.
 
+## Contact
 
-ECLARE (Ensemble knowledge distillation for Contrastive Learning of ATAC and RNA Embeddings) is a framework designed to integrate single-cell multi-omic data, specifically scRNA-seq and scATAC-seq data, through these key components:
-
-1. **Multi-Teacher Knowledge Distillation**:
-   - Multiple teacher models are trained on paired datasets (where RNA and ATAC data are available for the same cells)
-   - These teachers then guide a student model that works with unpaired data
-   - This approach helps transfer knowledge from well-understood paired samples to situations where only unpaired data is available
-
-2. **Contrastive Learning**:
-   - Uses a refined contrastive learning objective to learn representations of both RNA and ATAC data
-   - Helps align features across different modalities (RNA and ATAC)
-   - Enables the model to understand relationships between different data types
-
-3. **Transport-based Loss**:
-   - Implements a transport-based loss function for precise alignment between RNA and ATAC modalities
-   - Helps ensure that the learned representations are biologically meaningful
-
-The framework is particularly valuable because it:
-- Addresses the common problem of limited paired multi-omic data
-- Enables integration of unpaired data through knowledge transfer
-- Preserves biological structure in the integrated data
-- Facilitates downstream analyses like gene regulatory network inference
-
----
-
-<details>
-<summary>Manuscript figure/code map</summary>
-
-Main figures:
-
-1. Figure 1 (overview schematic)
-   - Core model/losses: `src/eclare/models.py`, `src/eclare/losses_and_distances_utils.py`
-   - Training loop + orchestration: `src/eclare/run_utils.py`, `scripts/eclare_scripts/eclare_run.py`
-
-2. Figure 2 (benchmarking metrics; paired + unpaired MDD)
-   - ECLARE/KD-CLIP/CLIP training: `scripts/eclare_scripts/eclare_run.py`, `scripts/kd_clip_scripts`, `scripts/clip_scripts/clip_run.py`
-   - Baselines: `scripts/benchmark_diagonal`, `scripts/benchmark_vertical`
-   - Metrics + plots: `src/eclare/eval_utils.py`, `scripts/plot_figures.py`
-
-3. Figure 3 (MDD embeddings + enrichment + GRN subnetwork)
-   - MDD embedding + enrichment: `scripts/enrichment_analyses.py`
-   - Enrichment plotting: `scripts/enrichment_plots.py`
-   - GREAT validation: `scripts/rGREAT_analysis.R`
-
-4. Figure 4 (developmental integration)
-   - ECLARE developmental analysis: `scripts/developmental_post_hoc.py`
-   - Ordinal pseudotime + DPT: `scripts/ordinal_post_hoc.py`
-   - SCENIC+ eRegulon scoring: `scripts/scenicplus_post_hoc.py`
-
-5. Figure 5 (longitudinal MDD co-embedding)
-   - Co-embedding, label transfer, PAGA: `scripts/developmental_post_hoc.py`
-   - Ordinal model training: `scripts/ordinal_scripts/ordinal_run.py`
-   - DE + EnrichR for longitudinal hits: `scripts/pydeseq2_developmental_analysis.py`, `scripts/enrichment_plots.py`
-
-Supplementary figures:
-
-1. Figure S1 (Brain.GMT enrichment, sc-compReg vs pyDESeq2)
-   - `scripts/enrichment_analyses.py`, `scripts/enrichment_plots.py`
-
-2. Figure S2 (GREAT enrichment)
-   - `scripts/rGREAT_analysis.R`, `scripts/enrichment_plots.py`
-
-3. Figure S3 (H-MAGMA enrichment)
-   - `scripts/enrichment_analyses.py`, `scripts/enrichment_plots.py`
-
-4. Figure S4 (module-score DE for Brain.GMT sets)
-   - `scripts/enrichment_analyses.py`, `scripts/enrichment_plots.py`
-
-5. Figure S5 (ABHD17B external expression evidence)
-   - External sources (GTEx/psychSCREEN); no generation script in this repo
-
-6. Figure S6 (ECLARE vs scJoint vs GLUE embeddings with DPT)
-   - ECLARE: `scripts/developmental_post_hoc.py`
-   - scJoint: `scripts/benchmark_diagonal/scJoint/scJoint_latents.py`
-   - GLUE: `scripts/benchmark_vertical/glue/glue_latents.py`
-
-7. Figure S7 (CORAL ordinal embeddings: PFC_V1_Wang -> Cortex_Velmeshev)
-   - `scripts/ordinal_post_hoc.py`, `scripts/ordinal_scripts/ordinal_run.py`
-
-8. Figure S8 (Velmeshev density in ECLARE embedding)
-   - `scripts/developmental_post_hoc.py`
-
-9. Figure S9 (CORAL ordinal embeddings: PFC_Zhu -> MDD)
-   - `scripts/ordinal_post_hoc.py`, `scripts/ordinal_scripts/ordinal_run.py`
-
-10. Figure S10 (balancing donor age by modality/condition)
-    - `scripts/developmental_post_hoc.py`
-
-11. Figure S11 (co-embedding density: PFC_Zhu vs MDD)
-    - `scripts/developmental_post_hoc.py`
-
-12. Figure S12 (male-specific pseudotime branch analysis)
-    - `scripts/developmental_post_hoc.py`
-
-13. Figure S13 (pseudotemporal gene clusters)
-    - `scripts/cluster_dev_genes_by_km.py`
-
-14. Figure S14 (EnrichR for km3_mdd + EGR1 regulon overlap)
-    - `scripts/pydeseq2_developmental_analysis.py`, `scripts/enrichment_plots.py`
-
-15. Figure S15 (pychromVAR differential accessibility)
-    - `scripts/pydeseq2_developmental_analysis.py`
-
-16. Figure S16 (EGR1 eRegulon scores, male donors)
-    - `scripts/developmental_post_hoc.py`, `scripts/scenicplus_post_hoc.py`
-
-</details>
-
-<details>
-<summary>Demo: analysis on sample paired datasets</summary>
-
-
-We provide a demo notebook `sample_analysis.ipynb` to analyze the sample paired datasets.
-
-This analysis is based on using DLPFC_Anderson and DLPFC_Ma as source datasets and PFC_Zhu as target dataset. See Table 1 in the [manuscript](https://www.biorxiv.org/content/10.1101/2024.01.22.576482) for more details about datasets.
-
-Sample data is available from Zenodo at https://doi.org/10.5281/zenodo.14794845. Instructions for downloading the data are available in the notebook.
-
-</details>
+Yue Li (yueli@cs.mcgill.ca), Dylan Mann-Krzisnik.

@@ -3,16 +3,23 @@ import numpy as np
 import pandas as pd
 import scanpy as sc
 import os
+from eclare import config as _config
 from argparse import Namespace
 
-import socket
-hostname = socket.gethostname()
-problematic_hostname = "hlr-10gpu"  # replace this with actual hostname
-if hostname != problematic_hostname:
-    from pybedtools import BedTool
-else:
-    print(f"Warning: Skipping pybedtools import on {hostname} due to GLIBC incompatibility.")
-    BedTool = None  # or define a dummy fallback if necessary
+## pybedtools (needs the bedtools binary) is imported on first use through this proxy; celltypist inside the setups that use it
+class _LazyBedTool:
+    """pybedtools.BedTool, imported on first use."""
+
+    def __call__(self, *args, **kwargs):
+        from pybedtools import BedTool
+        return BedTool(*args, **kwargs)
+
+    def __getattr__(self, name):
+        from pybedtools import BedTool
+        return getattr(BedTool, name)
+
+
+BedTool = _LazyBedTool()
 
 
 #import bbknn
@@ -26,7 +33,6 @@ from pickle import dump as pkl_dump
 from pickle import load as pkl_load
 from functools import reduce
 from collections import defaultdict
-import celltypist
 from anndata import AnnData
 from glob import glob
 from datetime import datetime
@@ -35,6 +41,18 @@ from sklearn.ensemble import GradientBoostingRegressor
 from joblib import Parallel, delayed
 from copy import deepcopy
 from eclare.data_utils import create_loaders
+
+def read_h5ad_without_raw(path):
+    """
+    Read an h5ad file without its .raw, which can be much larger than X (e.g. raw counts of all 592,700 MDD peaks, kept in processed MDD files)
+    and is not used for training. anndata.read_h5ad always loads .raw in memory.
+    """
+    import h5py
+    from anndata.experimental import read_elem
+    with h5py.File(path, 'r') as f:
+        elems = {key: read_elem(f[key]) for key in ['X', 'obs', 'var', 'obsm', 'varm', 'uns', 'layers'] if key in f}
+    return AnnData(**elems)
+
 
 def return_setup_func_from_dataset(dataset_name):
 
@@ -72,7 +90,7 @@ def return_setup_func_from_dataset(dataset_name):
 
 def get_protein_coding_genes(rna):
 
-    ensembl_path = os.path.join(os.environ['DATAPATH'], 'ensembl_gene_positions.csv')
+    ensembl_path = os.path.join(_config.datapath(), 'ensembl_gene_positions.csv')
 
     protein_coding_genes = pd.read_csv(ensembl_path)
     protein_coding_genes = protein_coding_genes[protein_coding_genes['Gene type'] == 'protein_coding']
@@ -88,7 +106,7 @@ def get_genes_by_peaks(rna, atac, genes_to_peaks_mask_path, window_size = 1e6, f
             rna_var_tmp = rna.var.copy()
         else:
 
-            gene_positions_path = os.path.join(os.environ['DATAPATH'], 'ensembl_gene_positions.csv')
+            gene_positions_path = os.path.join(_config.datapath(), 'ensembl_gene_positions.csv')
 
             results = pd.read_csv(gene_positions_path)
             results = results.rename(columns={'Transcription start site (TSS)':'TSS start (bp)'})
@@ -253,7 +271,7 @@ def get_gas(rna, atac):
         if np.isin( ['Chromosome/scaffold name', 'Gene start (bp)', 'Gene end (bp)'] , rna.var.columns ).all():
             rna_var_tmp = rna.var
         else:
-            results = pd.read_csv(os.path.join(os.environ['DATAPATH'], 'ensembl_gene_positions.csv'))
+            results = pd.read_csv(os.path.join(_config.datapath(), 'ensembl_gene_positions.csv'))
             filt_chroms = [str(i) for i in range(1,23+1)] + ['X','Y']
             results = results[results['Chromosome/scaffold name'].isin(filt_chroms)]
             rna_var_tmp = pd.merge(rna.var, results, left_index=True, right_on='Gene name', how='left').set_index('Gene name')
@@ -398,7 +416,7 @@ def retain_feature_overlap(
 
     ## subset genes_to_peaks_binary_mask
     if genes_to_peaks_binary_mask is not None:
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask.loc[ list(target_rna.var.index) , list(target_atac.var.index) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask.loc[ list(target_rna.var.index), list(target_atac.var.index) ]
         genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[target_genes_filt, :]
         genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[:, target_peaks_filt]
 
@@ -443,9 +461,10 @@ def merge_datasets_intersection(
         rna_datasets: list,
         atac_datasets: list,
         cell_groups: list,
-        cre_path: str = '/home/dmannk/projects/def-liyue/dmannk/data/GRCh38-cCREs.bed'
+        cre_path: str = None
         ):
 
+    if cre_path is None: cre_path = os.path.join(_config.datapath(), 'GRCh38-cCREs.bed')
     cell_group_mapper = [(cell_group,'Cell type') for cell_group in cell_groups]
 
     ## RNA genes
@@ -532,9 +551,10 @@ def merge_datasets_union(
     atac_datasets: list,
     cell_groups: list,
     dataset_names: list,
-    cre_path: str = '/home/dmannk/projects/def-liyue/dmannk/data/GRCh38-cCREs.bed'
+    cre_path: str = None
     ):
 
+    if cre_path is None: cre_path = os.path.join(_config.datapath(), 'GRCh38-cCREs.bed')
     cell_group_mapper = [(cell_group,'Cell type') for cell_group in cell_groups]
 
     ## RNA genes
@@ -570,7 +590,7 @@ def merge_datasets_union(
     ## create Bedtool from cCREs (highjack cre_bedtool via MDD peaks)
     #cre_bedtool = BedTool(cre_path)
 
-    mdd_atac_path = os.path.join(os.environ['DATAPATH'], 'mdd_data', 'mdd_atac_broad.h5ad')
+    mdd_atac_path = os.path.join(_config.datapath(), 'mdd_data', 'mdd_atac_broad.h5ad')
 
     mdd_atac = anndata.read_h5ad(mdd_atac_path, backed='r')
     mdd_peak_names = mdd_atac.var_names.str.split('-', expand=True)
@@ -673,7 +693,7 @@ def merged_dataset_setup(args, cell_group='Cell type', hvg_only=True, protein_co
 
     dataset = dataset.replace('merged_','').replace('imputed_','')
 
-    rna_datapath = atac_datapath = os.path.join(os.environ['DATAPATH'], f'merged_data/{dataset}')
+    rna_datapath = atac_datapath = os.path.join(_config.datapath(), f'merged_data/{dataset}')
 
 
     if args.genes_by_peaks_str is not None:
@@ -704,6 +724,62 @@ def merged_dataset_setup(args, cell_group='Cell type', hvg_only=True, protein_co
         return rna.to_memory(), atac.to_memory(), cell_group, genes_to_peaks_binary_mask, genes_peaks_dict, atac_datapath, rna_datapath
 
 
+def upsample_mdd_nuclei(rna, atac, csv_path):
+    """
+    Duplicate MDD nuclei listed in csv_path (columns barcode, modality RNA / ATAC, reps) so that each occurs `reps` times in the data
+    (copies named '<barcode>_u<k>'); unlisted nuclei and reps <= 1 are kept once. The train / validation split (StratifiedShuffleSplit)
+    shuffles all nuclei, so copies are spread over the batches. E.g. nuclei of the lowest ordinal-pseudotime decile x4.
+    """
+    reps = pd.read_csv(csv_path)
+    out = []
+    for m, ad in (('RNA', rna), ('ATAC', atac)):
+        r = reps[reps['modality'].str.upper() == m].set_index('barcode')['reps'].reindex(ad.obs_names).fillna(1).astype(int).values
+        pieces = [ad]
+        for k in range(1, int(r.max())):
+            sel = np.where(r > k)[0]
+            s = ad[sel].copy(); s.obs_names = [f'{b}_u{k}' for b in ad.obs_names[sel]]
+            pieces.append(s)
+        new = anndata.concat(pieces, merge='same') if len(pieces) > 1 else ad
+        print(f'!!!! {m}: upsampled {int((r > 1).sum())} MDD nuclei (x{int(r.max())} max): {ad.n_obs} -> {new.n_obs} nuclei !!!!')
+        out.append(new)
+    return out[0], out[1]
+
+
+def append_aux_nuclei(rna, atac, aux_source, genes_by_peaks_str, reps_str, cell_group, batch_groups):
+    """
+    Append nuclei of an auxiliary dataset (e.g. developmental PFC_Zhu nuclei, files '<m>_<genes_by_peaks_str>_aligned_target_MDD.h5ad',
+    the same features as the MDD files aligned to that source) to the MDD RNA and ATAC data, as unpaired nuclei of each modality.
+    reps_str: replication count per cell type ('Cell type' column), e.g. 'RG:4,IPC:4,EN-fetal-early:2,EN-fetal-late:1'; cell types
+    not listed are left out; a count > 1 upsamples by duplication (copies get distinct names, '<source>_<barcode>_r<k>').
+    The auxiliary nuclei get their cell type as cell group (stratified splits and batches) and their donor as batch group.
+    """
+    reps = {k.strip(): int(v) for k, v in (x.rsplit(':', 1) for x in reps_str.split(','))}
+    out = []
+    for m, ad in (('rna', rna), ('atac', atac)):
+        aux = read_h5ad_without_raw(os.path.join(_config.datapath(), aux_source, f'{m}_{genes_by_peaks_str}_aligned_target_MDD.h5ad'))
+        assert (aux.var_names == ad.var_names).all(), f'{aux_source} {m} features differ from the MDD features'
+        ct = aux.obs['Cell type'].astype(str).values
+        pieces = []
+        for t, r in reps.items():
+            sub = aux[ct == t]
+            for k in range(r):
+                s = AnnData(X=csr_matrix(sub.X), obs=pd.DataFrame(index=[f'{aux_source}_{b}_r{k}' for b in sub.obs_names]), var=ad.var)
+                s.obs[cell_group] = t
+                s.obs[batch_groups[m]] = sub.obs['Donor ID'].astype(str).values
+                pieces.append(s)
+        aux = anndata.concat(pieces)
+        aux.obs['aux_source'] = aux_source
+        X = ad.X if hasattr(ad.X, 'tocsr') else csr_matrix(ad.X)
+        obs = pd.concat([ad.obs.astype(object), aux.obs.astype(object)])
+        for c in [cell_group, batch_groups[m]]:
+            obs[c] = obs[c].astype(str)
+        from scipy.sparse import vstack
+        new = AnnData(X=vstack([X.tocsr(), aux.X.tocsr()]).tocsr().astype(X.dtype), obs=obs, var=ad.var)
+        print(f'!!!! {m}: appended {aux.n_obs} {aux_source} nuclei ({", ".join(f"{t} x{r}" for t, r in reps.items())}) to {ad.n_obs} nuclei !!!!')
+        out.append(new)
+    return out[0], out[1]
+
+
 def mdd_setup(
         args,
         cell_groups=dict({'atac':'ClustersMapped','rna':'Broad'}),
@@ -720,7 +796,7 @@ def mdd_setup(
         keep_group=None,
         return_backed=False):
 
-    rna_datapath = atac_datapath = os.path.join(os.environ['DATAPATH'], 'mdd_data')
+    rna_datapath = atac_datapath = os.path.join(_config.datapath(), 'mdd_data')
 
     if args.genes_by_peaks_str is not None:
 
@@ -748,8 +824,8 @@ def mdd_setup(
                 ordered=True)
             return rna, atac, cell_groups, dev_group_key, dev_stages
 
-        atac = anndata.read_h5ad(atac_fullpath)
-        rna  = anndata.read_h5ad(rna_fullpath)
+        atac = read_h5ad_without_raw(atac_fullpath)
+        rna  = read_h5ad_without_raw(rna_fullpath)
 
         ## align ATAC columns to RNA columns
         atac.obs.rename(columns={'condition': 'Condition', 'sex': 'Sex'}, inplace=True)
@@ -766,10 +842,19 @@ def mdd_setup(
 
         cell_group = cell_groups['atac']
 
-        ## TMP - keep only ExNeu cells
-        print('!!!! TMP - keeping only cells from ExN lineage !!!!')
-        atac = atac[atac.obs[cell_group].isin(['ExN'])].copy()
-        rna = rna[rna.obs[cell_group].isin(['ExN'])].copy()
+        ## keep only ExNeu cells (opt-in)
+        if getattr(args, 'mdd_exn_only', False):
+            print('!!!! keeping only cells from ExN lineage (--mdd_exn_only) !!!!')
+            atac = atac[atac.obs[cell_group].isin(['ExN'])].copy()
+            rna = rna[rna.obs[cell_group].isin(['ExN'])].copy()
+
+        ## upsampling of listed MDD nuclei (opt-in, --mdd_upsample_csv: barcode, modality, reps)
+        if getattr(args, 'mdd_upsample_csv', None) is not None:
+            rna, atac = upsample_mdd_nuclei(rna, atac, args.mdd_upsample_csv)
+
+        ## auxiliary nuclei of another dataset aligned to these features (opt-in, --mdd_aux_source / --mdd_aux_reps)
+        if (getattr(args, 'mdd_aux_source', None) is not None) and (args.target_dataset == dataset) and (not overlapping_subjects_only):
+            rna, atac = append_aux_nuclei(rna, atac, args.mdd_aux_source, args.genes_by_peaks_str, args.mdd_aux_reps, cell_group, batch_groups)
 
     elif args.genes_by_peaks_str is None:
     
@@ -868,7 +953,7 @@ def mdd_setup(
 
         #genes_sort_idxs = np.isin(genes_peaks_dict['genes'], list(overlapping_genes))
         #peaks_sort_idxs = np.isin(genes_peaks_dict['peaks'], list(overlapping_peaks))
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ genes_sort_idxs , peaks_sort_idxs ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ genes_sort_idxs, peaks_sort_idxs ]
         #genes_peaks_dict['genes'] = genes_peaks_dict['genes'][genes_sort_idxs]
         #genes_peaks_dict['peaks'] = genes_peaks_dict['peaks'][peaks_sort_idxs]
 
@@ -930,7 +1015,7 @@ def mdd_setup(
         if do_gas:
 
             ## Merge gene coordinates to RNA
-            results = pd.read_csv(os.path.join('/home/dmannk/projects/def-liyue/dmannk/data', 'ensembl_gene_positions.csv'))
+            results = pd.read_csv(os.path.join(_config.datapath(), 'ensembl_gene_positions.csv'))
             filt_chroms = [str(i) for i in range(1,23+1)] + ['X','Y']
             results = results[results['Chromosome/scaffold name'].isin(filt_chroms)]
             rna_var_tmp = pd.merge(rna.var, results, left_index=True, right_on='Gene name', how='left').set_index('Gene name')
@@ -976,16 +1061,18 @@ def mdd_setup(
             return atac_gas, rna
 
     ## delete atac.raw if it exists
-    if 'raw' in atac.uns.keys():
+    if atac.raw is not None:
         del atac.raw
 
     n_peaks, n_genes = atac.n_vars, rna.n_vars
     print(f'Number of peaks and genes remaining: {n_peaks} peaks & {n_genes} genes')
 
     if return_type == 'loaders':
-        rna_train_loader, rna_valid_loader, rna_valid_idx, _, _, _, _, _, _ = create_loaders(rna, 'MDD', args.batch_size, args.total_epochs, cell_group_key=cell_group, batch_key=batch_groups['rna'], valid_only=False)
+        stride = getattr(args, 'mdd_aux_pure_stride', None)   # dataset-pure batches with auxiliary nuclei (opt-in)
+        pure = dict(pure_key='aux_source', pure_stride=stride) if (stride and 'aux_source' in rna.obs.columns) else {}
+        rna_train_loader, rna_valid_loader, rna_valid_idx, _, _, _, _, _, _ = create_loaders(rna, 'MDD', args.batch_size, args.total_epochs, cell_group_key=cell_group, batch_key=batch_groups['rna'], valid_only=False, **pure)
         atac.obs = atac.obs.rename(columns={'batch':'batch_og'}) # original batch column, different from subjects
-        atac_train_loader, atac_valid_loader, atac_valid_idx, atac_train_num_batches, atac_valid_num_batches, atac_train_n_batches_str_length, atac_valid_n_batches_str_length, atac_train_n_epochs_str_length, atac_valid_n_epochs_str_length = create_loaders(atac, 'mdd', args.batch_size, args.total_epochs, cell_group_key=cell_group, batch_key=batch_groups['atac'], valid_only=False)
+        atac_train_loader, atac_valid_loader, atac_valid_idx, atac_train_num_batches, atac_valid_num_batches, atac_train_n_batches_str_length, atac_valid_n_batches_str_length, atac_train_n_epochs_str_length, atac_valid_n_epochs_str_length = create_loaders(atac, 'mdd', args.batch_size, args.total_epochs, cell_group_key=cell_group, batch_key=batch_groups['atac'], valid_only=False, **pure)
         return rna_train_loader, atac_train_loader, atac_train_num_batches, atac_train_n_batches_str_length, atac_train_n_epochs_str_length, rna_valid_loader, atac_valid_loader, atac_valid_num_batches, atac_valid_n_batches_str_length, atac_valid_n_epochs_str_length, n_peaks, n_genes, atac_valid_idx, rna_valid_idx, genes_to_peaks_binary_mask
     elif return_type == 'data':
         return rna, atac, cell_group, genes_to_peaks_binary_mask, genes_peaks_dict, atac_datapath, rna_datapath
@@ -993,7 +1080,7 @@ def mdd_setup(
 def pfc_zhu_setup(args, cell_group='Cell type', batch_group='Donor ID', hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, dataset='PFC_Zhu', \
     keep_group=[''], dev_group_key='dev_stage', dev_stages = ['EaFet', 'LaFet', 'Inf', 'Child', 'Adol', 'Adult']):
 
-    datapath = os.path.join(os.environ['DATAPATH'], 'PFC_Zhu')
+    datapath = os.path.join(_config.datapath(), 'PFC_Zhu')
     rna_datapath = atac_datapath = datapath
 
     EN_cell_type_branches = {
@@ -1056,10 +1143,13 @@ def pfc_zhu_setup(args, cell_group='Cell type', batch_group='Donor ID', hvg_only
 
         assert (keep_atac == keep_rna).all()
 
-        ## TMP - keep only ExNeu cells
-        print('!!!! TMP - keeping only cells from EN lineage !!!!')
-        keep_atac = keep_atac & atac.obs[cell_group].isin(EN_cell_type_branches.keys())
-        keep_rna = keep_rna & rna.obs[cell_group].isin(EN_cell_type_branches.keys())
+        ## optional restriction to the excitatory-neuron lineage (--en_lineage_only). It was applied unconditionally to every
+        ## preprocessed PFC_Zhu / PFC_V1_Wang load between 2025-10-06 and the code release: models trained in that window on these
+        ## datasets (e.g. the Fig. 5 teacher and KD-CLIP student) are reproduced with en_lineage_only=True; the default keeps all nuclei.
+        if getattr(args, 'en_lineage_only', False):
+            print('keeping only nuclei of the excitatory-neuron lineage (en_lineage_only)')
+            keep_atac = keep_atac & atac.obs[cell_group].isin(EN_cell_type_branches.keys())
+            keep_rna = keep_rna & rna.obs[cell_group].isin(EN_cell_type_branches.keys())
 
         atac = atac[keep_atac].to_memory()
         rna = rna[keep_rna].to_memory()
@@ -1138,7 +1228,7 @@ def pfc_zhu_setup(args, cell_group='Cell type', batch_group='Donor ID', hvg_only
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -1210,11 +1300,12 @@ def pfc_zhu_setup(args, cell_group='Cell type', batch_group='Donor ID', hvg_only
 def cortex_velmeshev_setup(args, cell_group='Lineage', batch_group='subject', hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, return_backed=False, dataset='Cortex_Velmeshev',\
     keep_group=[''], dev_group_key='Age_Range', dev_stages=['2nd trimester', '3rd trimester', '0-1 years', '1-2 years', '2-4 years', '4-10 years', '10-20 years', 'Adult']):
     
-    datapath = os.path.join(os.environ['DATAPATH'], 'Cortex_Velmeshev')
+    import celltypist
+    datapath = os.path.join(_config.datapath(), 'Cortex_Velmeshev')
     atac_datapath = rna_datapath = datapath
 
-    adult_celltypist_model_path = os.path.join(os.environ['DATAPATH'], 'Adult_Human_PrefrontalCortex.pkl')
-    dev_celltypist_model_path = os.path.join(os.environ['DATAPATH'], 'Developing_Human_Brain.pkl')
+    adult_celltypist_model_path = os.path.join(_config.datapath(), 'Adult_Human_PrefrontalCortex.pkl')
+    dev_celltypist_model_path = os.path.join(_config.datapath(), 'Developing_Human_Brain.pkl')
 
     pfc_zhu_marker_genes = {
         #"NPC": ["PAX6"],
@@ -1423,7 +1514,7 @@ def cortex_velmeshev_setup(args, cell_group='Lineage', batch_group='subject', hv
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -1489,7 +1580,7 @@ def cortex_velmeshev_setup(args, cell_group='Lineage', batch_group='subject', hv
 def pfc_v1_wang_setup(args, cell_group='type', batch_group='subject', hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, return_backed=False, dataset='PFC_V1_Wang',\
     keep_group=[''], dev_group_key='Group', dev_stages=['FirstTrim', 'SecTrim', 'ThirdTrim', 'Inf', 'Adol']):
 
-    datapath = os.path.join(os.environ['DATAPATH'], 'PFC_V1_Wang')
+    datapath = os.path.join(_config.datapath(), 'PFC_V1_Wang')
     atac_datapath = rna_datapath = datapath
 
     EN_cell_type_branches = { # missing in data: "EN-L4-IT-V1"
@@ -1571,10 +1662,13 @@ def pfc_v1_wang_setup(args, cell_group='type', batch_group='subject', hvg_only=T
 
         assert (keep_atac == keep_rna).all()
 
-        ## TMP - keep only ExNeu cells
-        print('!!!! TMP - keeping only cells from EN lineage !!!!')
-        keep_atac = keep_atac & atac.obs[cell_group].isin(EN_cell_type_branches.keys())
-        keep_rna = keep_rna & rna.obs[cell_group].isin(EN_cell_type_branches.keys())
+        ## optional restriction to the excitatory-neuron lineage (--en_lineage_only). It was applied unconditionally to every
+        ## preprocessed PFC_Zhu / PFC_V1_Wang load between 2025-10-06 and the code release: models trained in that window on these
+        ## datasets (e.g. the Fig. 5 teacher and KD-CLIP student) are reproduced with en_lineage_only=True; the default keeps all nuclei.
+        if getattr(args, 'en_lineage_only', False):
+            print('keeping only nuclei of the excitatory-neuron lineage (en_lineage_only)')
+            keep_atac = keep_atac & atac.obs[cell_group].isin(EN_cell_type_branches.keys())
+            keep_rna = keep_rna & rna.obs[cell_group].isin(EN_cell_type_branches.keys())
 
         atac = atac[keep_atac].to_memory()
         rna = rna[keep_rna].to_memory()
@@ -1635,7 +1729,7 @@ def pfc_v1_wang_setup(args, cell_group='type', batch_group='subject', hvg_only=T
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -1715,7 +1809,7 @@ def pfc_v1_wang_setup(args, cell_group='type', batch_group='subject', hvg_only=T
 
 def dlpfc_anderson_setup(args, cell_group='predicted.id', batch_group='id', hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, dataset='DLPFC_Anderson'):
         
-    atac_datapath = rna_datapath = datapath = os.path.join(os.environ['DATAPATH'], 'DLPFC_Anderson')
+    atac_datapath = rna_datapath = datapath = os.path.join(_config.datapath(), 'DLPFC_Anderson')
 
     if args.genes_by_peaks_str is not None:
 
@@ -1803,7 +1897,7 @@ def dlpfc_anderson_setup(args, cell_group='predicted.id', batch_group='id', hvg_
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -1848,8 +1942,9 @@ def dlpfc_anderson_setup(args, cell_group='predicted.id', batch_group='id', hvg_
 
 def midbrain_adams_setup(args, cell_group='cell_type', batch_group='subject', hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, dataset='Midbrain_Adams'):
     
-    atac_datapath = rna_datapath = datapath = os.path.join(os.environ['DATAPATH'], 'Midbrain_Adams')
-    celltypist_model_path = os.path.join(os.environ['DATAPATH'], 'Adult_Human_PrefrontalCortex.pkl')
+    import celltypist
+    atac_datapath = rna_datapath = datapath = os.path.join(_config.datapath(), 'Midbrain_Adams')
+    celltypist_model_path = os.path.join(_config.datapath(), 'Adult_Human_PrefrontalCortex.pkl')
 
     if args.genes_by_peaks_str is not None:
 
@@ -1950,7 +2045,7 @@ def midbrain_adams_setup(args, cell_group='cell_type', batch_group='subject', hv
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -1993,7 +2088,7 @@ def midbrain_adams_setup(args, cell_group='cell_type', batch_group='subject', hv
 
 def dlpfc_ma_setup(args, cell_group='subclass', batch_group='samplename', hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, dataset='DLPFC_Ma'):
         
-    atac_datapath = rna_datapath = datapath = os.path.join(os.environ['DATAPATH'], 'DLPFC_Ma')
+    atac_datapath = rna_datapath = datapath = os.path.join(_config.datapath(), 'DLPFC_Ma')
 
     if args.genes_by_peaks_str is not None:
 
@@ -2094,7 +2189,7 @@ def dlpfc_ma_setup(args, cell_group='subclass', batch_group='samplename', hvg_on
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -2146,7 +2241,7 @@ def get_genes_by_peaks_str(datasets = ["PFC_Zhu", "DLPFC_Anderson", "DLPFC_Ma", 
     import pandas as pd
     """
 
-    datapath = os.environ['DATAPATH']
+    datapath = _config.datapath()
 
     ## initialize dataframes
     genes_by_peaks_str_df = pd.DataFrame(index = datasets, columns = datasets)
@@ -2238,7 +2333,7 @@ def teachers_setup(model_paths, args, device, return_type='loaders', dataset_idx
         args_tmp.genes_by_peaks_str = genes_by_peaks_str
 
         ## if disagreement between model and args, probably involves individual dev stages
-        are_dev_teachers = (dataset != model_metadata.metadata['source_dataset'])
+        are_dev_teachers = (dataset != model_metadata.metadata['source_dataset'].replace('multiome', '10x'))  # same 'multiome' -> '10x' renaming as dataset
         if not are_dev_teachers:
             args_tmp.source_dataset = dataset
         elif are_dev_teachers:
@@ -2286,11 +2381,11 @@ def teachers_setup(model_paths, args, device, return_type='loaders', dataset_idx
 
 def spatialLIBD_setup(batch_size, total_epochs, cell_group='Cluster', hvg_only=True, protein_coding_only=True, return_type='loaders', return_raw_data=False, dataset='spatialLIBD'):
 
-    datapath = os.path.join(os.environ['DATAPATH'], 'spatialLIBD')
+    datapath = os.path.join(_config.datapath(), 'spatialLIBD')
 
     ## Load the data
-    sp = anndata.read_h5ad(os.path.join(os.environ['DATAPATH'], 'spatialLIBD', 'spatialLIBD.h5ad'))
-    coords = pd.read_csv(os.path.join(os.environ['DATAPATH'], 'spatialLIBD', 'spatialCoords.csv'))
+    sp = anndata.read_h5ad(os.path.join(_config.datapath(), 'spatialLIBD', 'spatialLIBD.h5ad'))
+    coords = pd.read_csv(os.path.join(_config.datapath(), 'spatialLIBD', 'spatialCoords.csv'))
 
     ## Change ENSG to gene name
     sp.var_names = sp.var['gene_name']
@@ -2322,13 +2417,13 @@ def spatialLIBD_setup(batch_size, total_epochs, cell_group='Cluster', hvg_only=T
 
 def mouse_brain_10x_setup(args, cell_group='GEX Graph-based', batch_group=None, hvg_only=True, protein_coding_only=True, do_gas=False, return_type='loaders', return_raw_data=False, dataset='mouse_brain_10x', chain_file_name=None):
 
-    atac_datapath = rna_datapath = datapath = os.path.join(os.environ['DATAPATH'], 'mouse_brain_10x')
+    atac_datapath = rna_datapath = datapath = os.path.join(_config.datapath(), 'mouse_brain_10x')
     
     ## Lift data from mm10 to hg38 and save as MuData object. Skip the rest of setup
     if chain_file_name is not None: #'mm10ToHg38.over.chain.gz'
         
         ## Load the original data
-        mudata = muon_read_10x_h5(os.path.join(os.environ['DATAPATH'], 'mouse_brain_10x', 'M_Brain_Chromium_Nuc_Isolation_vs_SaltyEZ_vs_ComplexTissueDP_filtered_feature_bc_matrix.h5'))
+        mudata = muon_read_10x_h5(os.path.join(_config.datapath(), 'mouse_brain_10x', 'M_Brain_Chromium_Nuc_Isolation_vs_SaltyEZ_vs_ComplexTissueDP_filtered_feature_bc_matrix.h5'))
 
         rna = mudata['rna']
         atac = mudata['atac']
@@ -2340,7 +2435,7 @@ def mouse_brain_10x_setup(args, cell_group='GEX Graph-based', batch_group=None, 
         atac_intervals_bed = BedTool.from_dataframe(atac_intervals_df)
 
         os.environ["PATH"] = os.path.expanduser("~/bin") + ":" + os.environ["PATH"] # add path to liftOver
-        chain_file_path = os.path.join(os.environ['DATAPATH'], chain_file_name)
+        chain_file_path = os.path.join(_config.datapath(), chain_file_name)
         lifted_intervals_bed = atac_intervals_bed.liftover(chain_file_path, unmapped=os.path.join(datapath, 'mouse_brain_10x_peak_beds_unmapped_mm10ToHg38.bed'), liftover_args='-minMatch=0.8')
         lifted_intervals_df = lifted_intervals_bed.to_dataframe()
         lifted_intervals_df['intervals'] = lifted_intervals_df['chrom'] + ':' + lifted_intervals_df['start'].astype(str) + '-' + lifted_intervals_df['end'].astype(str)
@@ -2402,7 +2497,7 @@ def mouse_brain_10x_setup(args, cell_group='GEX Graph-based', batch_group=None, 
         atac.obs = atac.obs.join(cluster_labels, how='left')
 
         ## Map mouse genes to human genes
-        mouse_to_human_dict = pd.read_csv(os.path.join(os.environ['DATAPATH'], 'mouse_CRGm38_with_human_orthologs.tsv'), sep='\t')
+        mouse_to_human_dict = pd.read_csv(os.path.join(_config.datapath(), 'mouse_CRGm38_with_human_orthologs.tsv'), sep='\t')
         mouse_to_human_dict = mouse_to_human_dict.drop_duplicates(subset=['Gene name'])
         mouse_to_human_map = mouse_to_human_dict.set_index('Gene name')['Human gene name']
         rna.var_names = rna.var_names.map(mouse_to_human_map)
@@ -2456,7 +2551,7 @@ def mouse_brain_10x_setup(args, cell_group='GEX Graph-based', batch_group=None, 
         ## find peaks and genes that overlap
         overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
         overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+        #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
         ## subset RNA genes
         rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()
@@ -2498,7 +2593,7 @@ def mouse_brain_10x_setup(args, cell_group='GEX Graph-based', batch_group=None, 
 
 def pbmc_10x_setup(args, cell_group='seurat_annotations', batch_group=None, hvg_only=False, protein_coding_only=True, do_gas=False, do_peak_gene_alignment=True, return_type='loaders', return_raw_data=False, dataset='pbmc_10x'):
 
-    atac_datapath = rna_datapath = datapath = os.path.join(os.environ['DATAPATH'], 'pbmc_10x')
+    atac_datapath = rna_datapath = datapath = os.path.join(_config.datapath(), 'pbmc_10x')
 
     if args.genes_by_peaks_str is not None:
 
@@ -2592,7 +2687,7 @@ def pbmc_10x_setup(args, cell_group='seurat_annotations', batch_group=None, hvg_
             ## find peaks and genes that overlap
             overlapping_genes = set(rna.var.index).intersection(genes_peaks_dict['genes'])
             overlapping_peaks = set(atac.var.index).intersection(genes_peaks_dict['peaks'])
-            #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes) , list(overlapping_peaks) ]
+            #genes_to_peaks_binary_mask = genes_to_peaks_binary_mask[ list(overlapping_genes), list(overlapping_peaks) ]
 
             ## subset RNA genes
             rna = rna[:, rna.var.index.isin(overlapping_genes)].copy()

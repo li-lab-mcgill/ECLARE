@@ -1,6 +1,7 @@
 import os
 from argparse import ArgumentParser
 import torch
+import numpy as np
 import pandas as pd
 import optuna
 from copy import deepcopy
@@ -52,7 +53,32 @@ if __name__ == "__main__":
     parser.add_argument('--keep_group', type=str, default=None,
                         help='group of samples to keep')
 
+    parser.add_argument('--num_units', type=int, default=None,
+                        help='override default number of units of teacher encoders (e.g. 256 for MDD integration, as in 2025 runs)')
+    parser.add_argument('--num_layers', type=int, default=None,
+                        help='override default number of layers of teacher encoders')
+    parser.add_argument('--eval_every', type=int, default=1,
+                        help='evaluate on validation data every N epochs (and at the last epoch)')
+    parser.add_argument('--en_lineage_only', action='store_true', default=False,
+                        help='keep only excitatory-neuron-lineage nuclei of PFC_Zhu / PFC_V1_Wang (applied unconditionally by the code of '
+                             '2025-10-06 to the release; pass it to reproduce models trained in that window, e.g. the Fig. 5 teacher and student)')
+    parser.add_argument('--mdd_exn_only', action='store_true', default=False,
+                        help='keep only ExN nuclei from MDD data')
+    parser.add_argument('--dropout_p', type=float, default=None,
+                        help='override the teacher dropout probability (unset: package default 0.3, as published)')
+    parser.add_argument('--mmd_weight', type=float, default=None,
+                        help='weight of an optional modality-overlap term of the teacher loss: multi-scale RBF MMD between the RNA and ATAC '
+                             'embeddings of a batch (unset or 0: no such term, as published)')
+    parser.add_argument('--mmd_sigmas', nargs='+', type=float, default=None,
+                        help='kernel widths of the MMD term (default: 0.02 0.05 0.1 0.2 0.35)')
+    parser.add_argument('--mmd_clean', action='store_true', default=False,
+                        help='compute the MMD term on a second, dropout-free forward pass (only matters if dropout_p > 0)')
+    parser.add_argument('--seed', type=int, default=None,
+                        help='random seed for torch and numpy (unset: unseeded, as published)')
     args = parser.parse_args()
+    if args.seed is not None:
+        torch.manual_seed(args.seed)
+        np.random.seed(args.seed)
     #args, _ = parser.parse_known_args()
     
     if torch.cuda.is_available():
@@ -150,6 +176,19 @@ if __name__ == "__main__":
 
             hyperparameters = get_clip_hparams(context='teacher')
             default_hyperparameters = {k: hyperparameters[k]['default'] for k in hyperparameters}
+
+            ## teacher architecture overrides
+            if args.num_units is not None:
+                default_hyperparameters['num_units'] = args.num_units
+            if args.num_layers is not None:
+                default_hyperparameters['num_layers'] = args.num_layers
+            if args.dropout_p is not None:
+                default_hyperparameters['dropout_p'] = args.dropout_p
+            if args.mmd_weight is not None:
+                default_hyperparameters['mmd_weight'] = args.mmd_weight
+                default_hyperparameters['mmd_clean'] = args.mmd_clean
+                if args.mmd_sigmas is not None:
+                    default_hyperparameters['mmd_sigmas'] = args.mmd_sigmas
 
             ## Run training loops
             if (not args.tune_hyperparameters):

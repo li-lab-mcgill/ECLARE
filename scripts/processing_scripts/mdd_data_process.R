@@ -2,7 +2,7 @@ library(Seurat)
 library(SeuratDisk)
 
 ## define paths to data
-mdd_datapath <- '/home/dmannk/projects/def-liyue/dmannk/data/mdd_data'
+mdd_datapath <- '$DATAPATH/mdd_data'
 
 rna_datapath <- file.path(mdd_datapath, '1_enhanced_harmonized_object.Rds')
 atac_broad_datapath <- file.path(mdd_datapath, 'broadpeaks_normalized_seuObj.rds')

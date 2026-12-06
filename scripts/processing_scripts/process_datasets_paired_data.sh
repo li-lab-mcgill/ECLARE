@@ -1,15 +1,13 @@
 #!/bin/bash -l
 #SBATCH --job-name=process_datasets_paired_data
-#SBATCH --account=ctb-liyue
+#SBATCH --account=<your-allocation>
 #SBATCH --time=2:00:0
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=400G
-#SBATCH --mail-user=dylan.mann-krzisnik@mail.mcgill.ca
-#SBATCH --mail-type=ALL
 
-#source /home/dmannk/projects/def-liyue/dmannk/tmp/envs/torch_env_py39/bin/activate
+## (activate the eclare environment here)
 conda activate eclare_env
 cd $ECLARE_ROOT
 

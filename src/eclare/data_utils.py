@@ -6,20 +6,21 @@ from sklearn.model_selection import StratifiedShuffleSplit, StratifiedKFold
 from collections import Counter
 import pandas as pd
 import os
+from eclare import config as _config
 import anndata
 #from anndata.experimental import AnnLoader
 from scipy.sparse import issparse
 from scipy.stats import linregress
 import h5py
 from warnings import warn
-from pybedtools import BedTool
 from glob import glob
 from tqdm import tqdm
-from scglue.genomics import Bed, window_graph
-from scglue.data import get_gene_annotation
-import networkx as nx
+## optional dependencies (pybedtools, scglue, networkx) are imported inside the functions that use them
 
-from eclare.custom_annloader import CustomAnnLoader as AnnLoader
+try:
+    from eclare.custom_annloader import CustomAnnLoader as AnnLoader
+except ImportError:  # anndata without the experimental AnnLoader: only the original package loaders (create_loaders) need it
+    AnnLoader = None
 
 class SparseData(Dataset):
     def __init__(self, X, celltypes, batches=None):
@@ -165,6 +166,38 @@ def merge_major_cell_group(atac, rna, args):
     return atac, rna, onto_overlap
 
 
+def pure_block_indices(labels, is_aux, batch_size, stride):
+    """
+    Batch order with dataset-pure batches (opt-in, used with auxiliary nuclei, see setup_utils.append_aux_nuclei): the main nuclei and the
+    auxiliary nuclei are each split into stratified batches of exactly batch_size (StratifiedBatchSampler, no shuffling), then one auxiliary
+    batch follows every `stride` main batches. Incomplete auxiliary batches are dropped and the incomplete main batch goes last, so the
+    pattern (and hence which batches are auxiliary) is the same for RNA and ATAC loaders whatever their numbers of main nuclei.
+    Returns flat positions (within `labels`) for AnnLoader(indices=..., batch_size=batch_size).
+    """
+    labels = np.asarray(labels)
+    def strat(idx):
+        if len(idx) == 0:
+            return idx
+        if len(idx) < 2 * batch_size:
+            return idx
+        s = StratifiedBatchSampler(labels[idx], batch_size=batch_size, shuffle=False)
+        return idx[np.hstack([b for b in s]).squeeze()]
+    m = strat(np.where(~is_aux)[0]); a = strat(np.where(is_aux)[0])
+    mb = [m[i:i + batch_size] for i in range(0, len(m), batch_size)]
+    ab = [a[i:i + batch_size] for i in range(0, len(a) - batch_size + 1, batch_size)]
+    last = [mb.pop()] if (len(mb) > 0 and len(mb[-1]) < batch_size) else []
+    out = []
+    while mb or ab:
+        for _ in range(stride):
+            if mb:
+                out.append(mb.pop(0))
+        if ab:
+            out.append(ab.pop(0))
+    print(f'!!!! dataset-pure batches: {int(sum(len(b) for b in out if is_aux[b[0]]) / batch_size)} auxiliary batches, one after every '
+          f'{stride} main batches; {int((~is_aux).sum())} main and {int(is_aux.sum())} auxiliary nuclei ({len(a) - int(sum(len(b) for b in out if is_aux[b[0]]))} auxiliary dropped) !!!!')
+    return np.hstack(out + last)
+
+
 def create_loaders(
         data: anndata.AnnData,
         dataset: str,
@@ -176,7 +209,11 @@ def create_loaders(
         standard: bool=False,
         split_type: str='stratified',
         split_key: str=None,
-        min_cells: int=12):
+        min_cells: int=12,
+        pure_key: str=None,
+        pure_stride: int=3):
+    ## pure_key (opt-in): obs column that is non-null for auxiliary nuclei (setup_utils.append_aux_nuclei); with split_type 'stratified'
+    ## (non-standard loaders), batches are then dataset-pure (pure_block_indices). Default None: mixed stratified batches, as in 2025 runs.
 
     if split_key is None:
         #split_key = cell_group_key
@@ -260,9 +297,12 @@ def create_loaders(
         valid_data = data[valid_idx].copy()
 
         if split_type == 'stratified':
-            valid_sampler = StratifiedBatchSampler(data.obs[split_key][valid_idx], batch_size=batch_size, shuffle=False)
-            valid_loader_indices = [(batch_indices,) for batch_indices in valid_sampler]
-            valid_loader_indices = np.hstack(valid_loader_indices).squeeze()   # stack, so can sensibly use batch_size argument for AnnLoader
+            if pure_key is not None:
+                valid_loader_indices = pure_block_indices(data.obs[split_key].values[valid_idx], data.obs[pure_key].notna().values[valid_idx], batch_size, pure_stride)
+            else:
+                valid_sampler = StratifiedBatchSampler(data.obs[split_key][valid_idx], batch_size=batch_size, shuffle=False)
+                valid_loader_indices = [(batch_indices,) for batch_indices in valid_sampler]
+                valid_loader_indices = np.hstack(valid_loader_indices).squeeze()   # stack, so can sensibly use batch_size argument for AnnLoader
 
             valid_loader = AnnLoader(valid_data, use_cuda=torch.cuda.is_available(), batch_size=batch_size, shuffle=False, indices=valid_loader_indices)
 
@@ -287,9 +327,12 @@ def create_loaders(
             train_data = data[train_idx].copy()
 
             if split_type == 'stratified':
-                train_sampler = StratifiedBatchSampler(data.obs[split_key][train_idx], batch_size=batch_size, shuffle=False)
-                train_loader_indices = [(batch_indices,) for batch_indices in train_sampler]
-                train_loader_indices = np.hstack(train_loader_indices).squeeze()   # stack, so can sensibly use batch_size argument for AnnLoader
+                if pure_key is not None:
+                    train_loader_indices = pure_block_indices(data.obs[split_key].values[train_idx], data.obs[pure_key].notna().values[train_idx], batch_size, pure_stride)
+                else:
+                    train_sampler = StratifiedBatchSampler(data.obs[split_key][train_idx], batch_size=batch_size, shuffle=False)
+                    train_loader_indices = [(batch_indices,) for batch_indices in train_sampler]
+                    train_loader_indices = np.hstack(train_loader_indices).squeeze()   # stack, so can sensibly use batch_size argument for AnnLoader
 
                 train_loader = AnnLoader(train_data, use_cuda=torch.cuda.is_available(), batch_size=batch_size, shuffle=False, indices=train_loader_indices)
 
@@ -464,56 +507,7 @@ def get_memory_usage_h5ad(file_path):
         print(f"Total Memory Usage: {total_usage / (1024**3):.2f} GB")
 
 
-class PrintableLambda:
-    def __init__(self, func, name="CustomLambda"):
-        self.func = func
-        self.name = name
-
-    def __call__(self, *args, **kwargs):
-        return self.func(*args, **kwargs)
-
-    def __repr__(self):
-        return f"<PrintableLambda: {self.name}>"
-
-
-
-def get_gene_peak_links(cre_gene_links_3d, cre_gene_links_crispr, cre_gene_links_eqtl):
-
-    def load_links(filepath, psychscreen_cre_ensembl, chunksize=10000):
-        filtered_rows = []
-
-        for chunk in pd.read_csv(filepath, chunksize=chunksize, delimiter='\t', header=None):
-
-            is_protein_coding = chunk.iloc[:,3] == "protein_coding"
-            is_psychscreen = chunk.iloc[:,0].isin(psychscreen_cre_ensembl)
-
-            filtered_chunk = chunk[is_protein_coding & is_psychscreen]
-            filtered_rows.append(filtered_chunk)
-
-        df = pd.concat(filtered_rows)
-        return df
-
-    psychscreen_bed_path = os.path.join(os.environ['datapath'], 'brainSCOPE', 'adult_bCREs.bed')
-    cre_gene_links_3d_path = os.path.join(os.environ['datapath'], 'SCREEN', 'Human-Gene-Links', 'V4-hg38.Gene-Links.3D-Chromatin.txt')
-    cre_gene_links_crispr_path = os.path.join(os.environ['datapath'], 'SCREEN', 'Human-Gene-Links', 'V4-hg38.Gene-Links.CRISPR.txt')
-    cre_gene_links_eqtl_path = os.path.join(os.environ['datapath'], 'SCREEN', 'Human-Gene-Links', 'V4-hg38.Gene-Links.eQTLs.txt')
-
-    psychscreen_bed = BedTool(psychscreen_bed_path) # PsychSCREEN
-    psychscreen_bed_df = psychscreen_bed.to_dataframe()
-    psychscreen_cre_ensembl = psychscreen_bed_df['score']
-    #bed = BedTool('/Users/dmannk/Downloads/All.celltypes.Union.PeakCalls.bed') # BrainSCOPE
-
-    cre_gene_links_3d = load_links('/Users/dmannk/Downloads/Human-Gene-Links/V4-hg38.Gene-Links.3D-Chromatin.txt', psychscreen_cre_ensembl) # 10119573 cCREs (tbnk)
-    cre_gene_links_crispr = load_links('/Users/dmannk/Downloads/Human-Gene-Links/V4-hg38.Gene-Links.CRISPR.txt', psychscreen_cre_ensembl) # 1918 cCREs
-    cre_gene_links_eqtl = load_links('/Users/dmannk/Downloads/Human-Gene-Links/V4-hg38.Gene-Links.eQTLs.txt', psychscreen_cre_ensembl) # 194344 cCREs
-
-    ## Format as matrices
-    cre_gene_links_3d_matrix = pd.crosstab(cre_gene_links_3d[0], cre_gene_links_3d[1])
-    cre_gene_links_crispr_matrix = pd.crosstab(cre_gene_links_crispr[0], cre_gene_links_crispr[1])
-    cre_gene_links_eqtl_matrix = pd.crosstab(cre_gene_links_eqtl[0], cre_gene_links_eqtl[1])
-
-    ## example where multiple hits for same gene-peak pair
-    cre_gene_links_crispr[(cre_gene_links_crispr[0]=="EH38E2911701") & (cre_gene_links_crispr[1]=="ENSG00000108179")]
+from eclare._utils import PrintableLambda  # moved to a dependency-free module; re-exported for compatibility
 
 
 def get_unified_grns(grn_path):
@@ -541,6 +535,7 @@ def get_unified_grns(grn_path):
 def filter_mean_grn(mean_grn_df, mdd_rna, mdd_atac, deg_genes=None):
 
     ## get peaks from GRNs
+    from pybedtools import BedTool
     peaks_df = pd.DataFrame(index=mdd_atac.var_names.str.split(':|-', expand=True)).reset_index()
     peaks_bedtool = BedTool.from_dataframe(peaks_df)
 
@@ -591,7 +586,7 @@ def filter_mean_grn(mean_grn_df, mdd_rna, mdd_atac, deg_genes=None):
     mdd_rna = mdd_rna[:, genes_indices]
 
     ## add unified GRN diffusion scores
-    #diffusion_scores_path = os.path.join(os.environ['DATAPATH'], 'brainSCOPE', 'Unified_GRN_diffusion.txt')
+    #diffusion_scores_path = os.path.join(_config.datapath(), 'brainSCOPE', 'Unified_GRN_diffusion.txt')
     #diffusion_scores = pd.read_csv(diffusion_scores_path, delimiter='\t')
     #unified_diffusions_scores = diffusion_scores[['TF','TG','Unified Score']] # also have cell-type specific scores
     #mean_grn_df = mean_grn_df.merge(unified_diffusions_scores, on=['TF', 'TG'], how='left')
@@ -608,7 +603,32 @@ def filter_mean_grn(mean_grn_df, mdd_rna, mdd_atac, deg_genes=None):
     
     return mean_grn_df, mdd_rna, mdd_atac
 
-def get_scompreg_loglikelihood_full(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs, column_name='log_gaussian_likelihood'):
+def peak_tg_correlation(peak_expressions, tg_expression, method='spearman'):
+    """
+    Correlation, across pseudobulks, between the accessibility of each linked peak (columns of peak_expressions) and the expression of the target gene.
+      'spearman'  (default) Spearman rank correlation (average ranks for ties); peaks or genes without variance get a correlation of 0.
+      'argsort'   legacy: Pearson correlation between the argsort (sorting permutation, stable) of each peak and the argsort of the
+                  target gene, as computed by the original (2025) GRN analysis. This is not a rank correlation (ranks are the argsort
+                  of the argsort); use it only to reproduce that analysis.
+    Returns an array of shape (1, n_peaks).
+    """
+    if method == 'argsort':
+        peak_tg_expressions = np.concatenate([peak_expressions.argsort(dim=0, stable=True), tg_expression.argsort(dim=0, stable=True)[:,None]], axis=1)
+        peak_tg_correlations = np.corrcoef(peak_tg_expressions.T)[:-1, -1]
+    elif method == 'spearman':
+        from scipy.stats import rankdata
+        peak_ranks = rankdata(np.asarray(peak_expressions), axis=0)
+        tg_ranks = rankdata(np.asarray(tg_expression))
+        peak_ranks = peak_ranks - peak_ranks.mean(axis=0, keepdims=True)
+        tg_ranks = tg_ranks - tg_ranks.mean()
+        denom = np.sqrt((peak_ranks ** 2).sum(axis=0) * (tg_ranks ** 2).sum())
+        with np.errstate(divide='ignore', invalid='ignore'):
+            peak_tg_correlations = np.nan_to_num((peak_ranks * tg_ranks[:, None]).sum(axis=0) / denom, nan=0.0, posinf=0.0, neginf=0.0)
+    else:
+        raise ValueError(f'Unknown peak_gene_corr method: {method}')
+    return peak_tg_correlations[None, :]
+
+def get_scompreg_loglikelihood_full(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs, column_name='log_gaussian_likelihood', peak_gene_corr='spearman'):
 
     mean_grn_df_grouped = mean_grn_df.groupby('TG')
 
@@ -642,9 +662,7 @@ def get_scompreg_loglikelihood_full(mean_grn_df, X_rna, X_atac, overlapping_targ
         tg_expression = X_rna[:, tg_idx]
 
         ## compute peak-tg correlations
-        peak_tg_expressions = np.concatenate([peak_expressions.argsort(dim=0, stable=True), tg_expression.argsort(dim=0, stable=True)[:,None]], axis=1)
-        peak_tg_correlations = np.corrcoef(peak_tg_expressions.T)[:-1, -1]
-        peak_tg_correlations = peak_tg_correlations[None, :]
+        peak_tg_correlations = peak_tg_correlation(peak_expressions, tg_expression, method=peak_gene_corr)
 
         dist_weight = mean_grn_df_gene['weight'].values[None, :]
         B = mean_grn_df_gene['motif_score_norm'].values[None, :]
@@ -694,7 +712,7 @@ def get_scompreg_loglikelihood_full(mean_grn_df, X_rna, X_atac, overlapping_targ
 
     return mean_grn_df, tfrps, tg_expressions
 
-def get_scompreg_loglikelihood(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs):
+def get_scompreg_loglikelihood(mean_grn_df, X_rna, X_atac, overlapping_target_genes, overlapping_tfs, peak_gene_corr='spearman'):
 
     ## prototype on one gene
     #overlapping_target_genes = mdd_rna_sampled_group.var[mdd_rna_sampled_group.var['is_target_gene']].index.values
@@ -732,9 +750,7 @@ def get_scompreg_loglikelihood(mean_grn_df, X_rna, X_atac, overlapping_target_ge
         tg_expression = X_rna[:, tg_idx]
 
         ## compute peak-tg correlations
-        peak_tg_expressions = np.concatenate([peak_expressions.argsort(dim=0, stable=True), tg_expression.argsort(dim=0, stable=True)[:,None]], axis=1)
-        peak_tg_correlations = np.corrcoef(peak_tg_expressions.T)[:-1, -1]
-        peak_tg_correlations = peak_tg_correlations[None, :]
+        peak_tg_correlations = peak_tg_correlation(peak_expressions, tg_expression, method=peak_gene_corr)
 
         dist_weight = mean_grn_df_gene['weight'].values[None, :]
         B = mean_grn_df_gene['motif_score_norm'].values[None, :]
@@ -872,7 +888,8 @@ def scompreg_likelihood_ratio(tg_expression, tfrp):
 
 def gene_activity_score_adata(atac, rna):
 
-    ensembl_path = os.path.join(os.environ['DATAPATH'], 'ensembl_gene_positions.csv')
+    from pybedtools import BedTool
+    ensembl_path = os.path.join(_config.datapath(), 'ensembl_gene_positions.csv')
 
     ## Merge gene coordinates to RNA
     results = pd.read_csv(ensembl_path)
@@ -926,8 +943,11 @@ def gene_activity_score_adata(atac, rna):
 
 def gene_activity_score_glue(atac, rna):
     
+    import networkx as nx
+    from scglue.genomics import Bed, window_graph
+    from scglue.data import get_gene_annotation
     gene_ad = anndata.AnnData(var=pd.DataFrame(index=rna.var_names.to_list()))
-    get_gene_annotation(gene_ad, gtf=os.path.join(os.environ['DATAPATH'], 'gencode.v48.annotation.gtf.gz'), gtf_by='gene_name')
+    get_gene_annotation(gene_ad, gtf=os.path.join(_config.datapath(), 'gencode.v48.annotation.gtf.gz'), gtf_by='gene_name')
     gene_ad = gene_ad[:,gene_ad.var['chromStart'].notna()]
     rna = rna[:,gene_ad.var_names]
 
