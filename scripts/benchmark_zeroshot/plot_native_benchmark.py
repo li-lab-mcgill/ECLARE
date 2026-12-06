@@ -4,7 +4,7 @@ stays visible). All markers are circles and identity is coded by colour only (us
 dataset (Dark2). MDD (Fig. 2c): colour = teacher / source dataset with the same Dark2 colours as Figs. 2a-b (single-source points: KD-CLIP,
 CLIP); black squares = all four sources (ECLARE's teachers; multiVI / Cobolt / Seurat references), black triangles = fitted on MDD
 directly. Footnotes
-(transductive *, label-supervised †, dashed line) are in the captions, not in the figures. Reads <bench>/metrics_long.csv
+(label-supervised †, dashed line) are in the captions, not in the figures. Reads <bench>/metrics_long.csv
 (summarize_native.py) and writes into <bench>/figures/:
   native_paired<tag>.{pdf,png}   Exp 1: per-leaf target metrics; reused Fig. 2a runs (CLIP, scButterfly, MOJITOO) after a dashed separator
   native_mdd<tag>.{pdf,png}      Exp 2: MDD metrics; CLIP zero-shot after a dashed separator
@@ -46,7 +46,7 @@ ALPHA = 0.3
 plt.rcParams.update({'font.size': 8, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.linewidth': 0.6,
                      'xtick.major.width': 0.6, 'ytick.major.width': 0.6, 'pdf.fonttype': 42})
 LABELS = {'eclare': 'ECLARE', 'kdclip': 'KD-CLIP', 'glue': 'GLUE', 'multivi': 'multiVI', 'scdart': 'scDART', 'scjoint': r'scJoint$^{\dagger}$',
-          'sccross': r'scCross$^{*}$', 'cobolt': r'Cobolt$^{*}$', 'seurat_bridge': r'Seurat$^{*}$', 'pub_eclare': 'ECLARE', 'pub_kdclip': 'KD-CLIP',
+          'sccross': 'scCross', 'cobolt': 'Cobolt', 'seurat_bridge': 'Seurat', 'pub_eclare': 'ECLARE', 'pub_kdclip': 'KD-CLIP',
           'pub_clip': 'CLIP (published)', 'clip': 'CLIP', 'scbutterfly': 'scButterfly', 'mojitoo': 'MOJITOO'}
 NAT_PAIRED = ['eclare', 'kdclip', 'glue', 'multivi', 'scdart', 'scjoint', 'sccross', 'cobolt', 'seurat_bridge']
 REUSED = ['clip', 'scbutterfly', 'mojitoo']  # Fig. 2a (zero-shot, source-trained) runs, after the dashed line
